@@ -2,6 +2,13 @@
    وَثِّق — منصة توثيق وأرشفة مشاريع أمانة الأحساء
    ملف المنطق — كل وظائف التطبيق والربط بالسحابة (Appwrite)
    الدخول بحسابات الموظفين — لا توجد أي مفاتيح سرية في هذا الملف
+
+   نظام الدخول: اسم الموظف + كلمة المرور (بدون بريد إلكتروني)
+   - أي اسم جديد يُنشئ حساباً مستقلاً تلقائياً عند أول دخول
+   - كلمة المرور العامة للموظفين: watheq1
+     (تُحوَّل داخلياً إلى watheq1wq عند إرسالها للسحابة لأن المنصة
+      تشترط كلمة مرور بطول 8 أحرف على الأقل)
+   - يستطيع كل موظف تغيير كلمة مروره لاحقاً من زر «كلمة المرور»
    ============================================================ */
 
 // ========================= 1) الإعدادات العامة (معرّفات عامة فقط) =========================
@@ -23,6 +30,39 @@ const CATS = {
   other:               { label: "أخرى",                    short: "أخرى",      cls: "cat-other" },
 };
 
+// ========================= 1-ب) نظام الدخول باسم الموظف =========================
+
+// كلمة المرور التي يكتبها الموظف (عامة للجميع)
+const GATE_PASSWORD = "watheq1";
+// الكلمة الفعلية المحفوظة في السحابة — منصة Appwrite تشترط 8 أحرف فأكثر
+const REAL_PASSWORD = GATE_PASSWORD + "wq";
+// نطاق بريد داخلي (وهمي) يُشتق من الاسم — لا يُستخدم للمراسلة إطلاقاً
+const EMAIL_DOMAIN = "@watheq.app";
+
+// جدول تحويل الحروف العربية إلى لاتينية (لإنشاء بريد ثابت من الاسم)
+const AR_MAP = {
+  "ا":"a","أ":"a","إ":"i","آ":"a","ٱ":"a","ب":"b","ت":"t","ث":"th","ج":"j","ح":"h",
+  "خ":"kh","د":"d","ذ":"dh","ر":"r","ز":"z","س":"s","ش":"sh","ص":"s","ض":"d","ط":"t",
+  "ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"q","ك":"k","ل":"l","م":"m","ن":"n","ه":"h",
+  "و":"w","ي":"y","ى":"a","ة":"h","ء":"","ئ":"y","ؤ":"w",
+  "َ":"","ُ":"","ِ":"","ّ":"","ْ":"","ً":"","ٌ":"","ٍ":"","ٰ":"","ـ":"",
+};
+
+// تحويل اسم الموظف إلى بريد ثابت (نفس الاسم يعطي نفس الحساب دائماً)
+function nameToEmail(name) {
+  const clean = String(name || "").trim().replace(/[\u064B-\u0652\u0670\u0640]/g, "");
+  let out = "";
+  for (const ch of clean) {
+    if (Object.prototype.hasOwnProperty.call(AR_MAP, ch)) { out += AR_MAP[ch]; continue; }
+    const low = ch.toLowerCase();
+    if (/[a-z0-9]/.test(low)) out += low;
+  }
+  out = out.replace(/[^a-z0-9]/g, "");
+  if (out.length < 2) return null;
+  if (out.length > 50) out = out.slice(0, 50);
+  return out + EMAIL_DOMAIN;
+}
+
 // ========================= 2) أدوات مساعدة =========================
 
 const $ = (id) => document.getElementById(id);
@@ -43,7 +83,8 @@ function uid() {
 function translateError(err) {
   const code = (err && (err.type || err.code)) || "";
   const map = {
-    user_invalid_credentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
+    user_invalid_credentials: "اسم الموظف أو كلمة المرور غير صحيحة",
+    user_already_exists: "هذا الاسم مستخدم بالفعل — جرّب الدخول مباشرة",
     user_session_not_found: "انتهت الجلسة — سجّل الدخول من جديد",
     user_unauthorized: "لا تملك صلاحية تنفيذ هذا الإجراء",
     general_rate_limit_exceeded: "محاولات كثيرة — انتظر لحظة ثم أعد المحاولة",
@@ -75,7 +116,7 @@ async function api(path, options = {}) {
     err.code = "network";
     throw err;
   }
-  if (res.status === 401) {
+  if (res.status === 401 && !options.pass401) {
     const err = new Error("انتهت الجلسة — سجّل الدخول من جديد");
     err.code = "user_session_not_found";
     throw err;
@@ -85,6 +126,7 @@ async function api(path, options = {}) {
     try { e = await res.json(); } catch (ignore) {}
     const err = new Error(translateError(e));
     err.code = e.type || "";
+    err.status = res.status;
     throw err;
   }
   if (res.status === 204) return null;
@@ -124,6 +166,7 @@ function syncBusy(on) {
 let currentUser = null;
 
 async function initSession() {
+  adaptLoginScreen();
   bindEvents();
   try {
     currentUser = await api("/account");
@@ -145,23 +188,70 @@ async function enterApp() {
   await refreshData(true);
 }
 
-// تسجيل الدخول
+// تجهيز شاشة الدخول: حقل اسم الموظف بدل البريد الإلكتروني
+function adaptLoginScreen() {
+  const input = $("login-email");
+  if (!input) return;
+  input.type = "text";
+  input.placeholder = "مثال: عبدالله الشهري";
+  input.autocomplete = "username";
+  const label = document.querySelector('label[for="login-email"]');
+  if (label) label.textContent = "اسم الموظف";
+  const note = document.querySelector(".login-note");
+  if (note) note.textContent = "أدخل اسمك وكلمة المرور — أي اسم جديد يُنشئ حسابه تلقائياً (كلمة المرور الأولية: watheq1)";
+}
+
+// تسجيل الدخول باسم الموظف (مع إنشاء الحساب تلقائياً أول مرة)
 async function doLogin(ev) {
   ev.preventDefault();
-  const email = $("login-email").value.trim();
-  const password = $("login-password").value;
+  const name = $("login-email").value.trim();
+  const typed = $("login-password").value;
   const errBox = $("login-error");
   const btn = $("btn-login");
   errBox.classList.add("hidden");
+
+  const fail = (msg) => {
+    errBox.textContent = msg;
+    errBox.classList.remove("hidden");
+  };
+
+  const email = nameToEmail(name);
+  if (!email) { fail("اكتب اسمك بشكل صحيح (حرفان على الأقل)"); return; }
+
+  // من كتب كلمة المرور العامة نرسل الكلمة الفعلية المكافئة لها
+  const isGate = typed === GATE_PASSWORD;
+  const authPass = isGate ? REAL_PASSWORD : typed;
+
   btn.disabled = true;
   btn.textContent = "جارٍ الدخول...";
   try {
-    await api("/account/sessions/email", { method: "POST", body: { email, password } });
+    try {
+      await api("/account/sessions/email", { method: "POST", pass401: true, body: { email, password: authPass } });
+    } catch (e) {
+      const badCreds = e.status === 401 || e.code === "user_invalid_credentials";
+      if (!isGate) {
+        fail(badCreds
+          ? "كلمة المرور غير صحيحة — كلمة المرور الافتراضية للموظفين هي watheq1"
+          : e.message);
+        return;
+      }
+      if (!badCreds) { fail(e.message); return; }
+      // اسم جديد + كلمة المرور العامة → إنشاء الحساب تلقائياً ثم الدخول
+      try {
+        await api("/account", { method: "POST", body: { userId: uid(), email, password: REAL_PASSWORD, name: name } });
+        await api("/account/sessions/email", { method: "POST", pass401: true, body: { email, password: REAL_PASSWORD } });
+        toast("مرحباً " + name + "! تم إنشاء حسابك — يمكنك تغيير كلمة المرور من زر «كلمة المرور» أعلى الصفحة");
+      } catch (e2) {
+        if (e2.code === "user_already_exists") {
+          fail("هذا الاسم له كلمة مرور شخصية — استخدمها، أو اطلب من المسؤول إعادة تعيين الحساب");
+        } else {
+          fail(e2.message);
+        }
+        return;
+      }
+    }
     currentUser = await api("/account");
     await enterApp();
-  } catch (e) {
-    errBox.textContent = e.message;
-    errBox.classList.remove("hidden");
   } finally {
     btn.disabled = false;
     btn.textContent = "تسجيل الدخول";
@@ -172,6 +262,99 @@ async function doLogin(ev) {
 async function doLogout() {
   try { await api("/account/sessions/current", { method: "DELETE" }); } catch (ignore) {}
   location.reload();
+}
+
+// ========================= 3-ب) تغيير كلمة المرور =========================
+
+function buildPasswordUI() {
+  // زر في الترويسة بجانب زر الخروج
+  const bar = document.querySelector(".topbar-actions");
+  if (bar && !$("btn-pass")) {
+    const b = document.createElement("button");
+    b.id = "btn-pass";
+    b.className = "btn-ghost";
+    b.textContent = "كلمة المرور";
+    b.title = "تغيير كلمة المرور الخاصة بك";
+    bar.insertBefore(b, $("btn-logout"));
+    b.addEventListener("click", () => {
+      $("pass-error").classList.add("hidden");
+      $("pass-overlay").classList.remove("hidden");
+      $("pass-current").focus();
+    });
+  }
+  // نافذة تغيير كلمة المرور
+  if (!$("pass-overlay")) {
+    const ov = document.createElement("div");
+    ov.id = "pass-overlay";
+    ov.className = "overlay hidden";
+    ov.innerHTML =
+      '<div class="modal modal-small">' +
+        "<h3>تغيير كلمة المرور</h3>" +
+        '<form id="pass-form">' +
+          '<label for="pass-current">كلمة المرور الحالية</label>' +
+          '<input type="password" id="pass-current" required autocomplete="current-password">' +
+          '<label for="pass-new">كلمة المرور الجديدة (8 أحرف على الأقل)</label>' +
+          '<input type="password" id="pass-new" required minlength="8" autocomplete="new-password">' +
+          '<label for="pass-confirm">تأكيد كلمة المرور الجديدة</label>' +
+          '<input type="password" id="pass-confirm" required minlength="8" autocomplete="new-password">' +
+          '<div id="pass-error" class="error-box hidden"></div>' +
+          '<div class="modal-actions">' +
+            '<button type="button" id="pass-cancel" class="btn-ghost">إلغاء</button>' +
+            '<button type="submit" id="pass-save" class="btn-primary">حفظ</button>' +
+          "</div>" +
+        "</form>" +
+      "</div>";
+    document.body.appendChild(ov);
+    $("pass-cancel").addEventListener("click", closePassModal);
+    ov.addEventListener("click", (e) => { if (e.target === ov) closePassModal(); });
+    $("pass-form").addEventListener("submit", saveNewPassword);
+  }
+}
+
+function closePassModal() {
+  $("pass-overlay").classList.add("hidden");
+  $("pass-current").value = "";
+  $("pass-new").value = "";
+  $("pass-confirm").value = "";
+  $("pass-error").classList.add("hidden");
+}
+
+async function saveNewPassword(ev) {
+  ev.preventDefault();
+  const errBox = $("pass-error");
+  errBox.classList.add("hidden");
+  const current = $("pass-current").value;
+  const new1 = $("pass-new").value;
+  const new2 = $("pass-confirm").value;
+  if (new1 !== new2) {
+    errBox.textContent = "كلمتا المرور الجديدتان غير متطابقتين";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  if (new1 === GATE_PASSWORD || new1 === REAL_PASSWORD) {
+    errBox.textContent = "اختر كلمة مرور شخصية مختلفة عن كلمة المرور العامة";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  const btn = $("pass-save");
+  btn.disabled = true;
+  btn.textContent = "جارٍ الحفظ...";
+  try {
+    // إن كانت الحالية هي كلمة المرور العامة نرسل المكافئة الفعلية لها
+    const oldPw = current === GATE_PASSWORD ? REAL_PASSWORD : current;
+    await api("/account/password", { method: "PATCH", pass401: true, body: { password: new1, oldPassword: oldPw } });
+    closePassModal();
+    toast("تم تغيير كلمة المرور بنجاح — استخدمها في الدخول القادم");
+  } catch (e) {
+    errBox.textContent =
+      e.status === 401 || e.code === "user_invalid_credentials"
+        ? "كلمة المرور الحالية غير صحيحة"
+        : e.message;
+    errBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "حفظ";
+  }
 }
 
 // ========================= 4) تحميل البيانات وعرضها =========================
@@ -456,7 +639,7 @@ async function saveProject(ev) {
 
     if (editingId) {
       await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents/" + editingId,
-        { method: "PATCH", body: { data } });
+        { method: "PUT", body: { data } });
       if (file && editing && editing.imageUrl) await deleteStorageFile(editing.imageUrl);
       toast("تم تحديث المشروع بنجاح");
     } else {
@@ -840,9 +1023,10 @@ async function exportWord() {
 // ========================= 8) ربط الأحداث والتشغيل =========================
 
 function bindEvents() {
-  // الدخول والخروج
+  // الدخول والخروج وكلمة المرور
   $("login-form").addEventListener("submit", doLogin);
   $("btn-logout").addEventListener("click", doLogout);
+  buildPasswordUI();
 
   // التبويبات
   document.querySelectorAll("#tabs .tab").forEach((tab) => {
