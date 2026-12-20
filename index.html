@@ -67,6 +67,7 @@
     <nav id="tabs">
       <button class="tab active" data-view="dashboard">لوحة المعلومات</button>
       <button class="tab" data-view="projects">المشاريع</button>
+      <button class="tab" data-view="tests">الاختبارات</button>
       <button class="tab" data-view="reports">التقارير</button>
     </nav>
 
@@ -79,23 +80,25 @@
             <span class="stat-num" id="stat-total">0</span>
             <span class="stat-label">إجمالي المشاريع</span>
           </div>
-          <div class="stat-card cat-electricity">
-            <span class="stat-num" id="stat-electricity">0</span>
-            <span class="stat-label">الكهرباء</span>
-          </div>
-          <div class="stat-card cat-water">
-            <span class="stat-num" id="stat-water">0</span>
-            <span class="stat-label">المياه</span>
-          </div>
-          <div class="stat-card cat-telecom">
-            <span class="stat-num" id="stat-telecom">0</span>
-            <span class="stat-label">الاتصالات</span>
-          </div>
           <div class="stat-card cat-other">
-            <span class="stat-num" id="stat-other">0</span>
-            <span class="stat-label">أخرى</span>
+            <span class="stat-num" id="stat-contractors">0</span>
+            <span class="stat-label">عدد المقاولين</span>
+          </div>
+          <div class="stat-card cat-electricity">
+            <span class="stat-num" id="stat-images">0</span>
+            <span class="stat-label">إجمالي الصور</span>
+          </div>
+          <div class="stat-card stat-pass">
+            <span class="stat-num" id="stat-tests-pass">0</span>
+            <span class="stat-label">اختبارات ناجحة</span>
+          </div>
+          <div class="stat-card stat-fail">
+            <span class="stat-num" id="stat-tests-fail">0</span>
+            <span class="stat-label">اختبارات راسبة</span>
           </div>
         </div>
+        <h2 class="section-title">إحصائيات المقاولين بالمشاريع والاختبارات</h2>
+        <div id="contractors-stats"></div>
         <h2 class="section-title">أحدث المشاريع</h2>
         <div id="recent-grid" class="cards-grid"></div>
       </section>
@@ -103,20 +106,54 @@
       <!-- ===== المشاريع ===== -->
       <section id="view-projects" class="view hidden">
         <div class="toolbar">
-          <input type="search" id="search-input" placeholder="ابحث باسم المشروع أو المقاول أو الموقع...">
-          <select id="filter-select">
-            <option value="all">كل الجهات</option>
-            <option value="electricity_company">شركة الكهرباء السعودية</option>
-            <option value="water_company">شركة المياه الوطنية</option>
-            <option value="telecom_company">شركة الاتصالات السعودية</option>
-            <option value="other">أخرى</option>
-          </select>
+          <input type="search" id="search-input" placeholder="ابحث باسم المقاول أو باسم المشروع...">
           <button id="btn-add" class="btn-primary">+ إضافة مشروع</button>
         </div>
         <div id="projects-grid" class="cards-grid"></div>
         <div id="empty-state" class="empty hidden">
           <p>لا توجد مشاريع مطابقة — أضف أول مشروع بزر «إضافة مشروع»</p>
         </div>
+      </section>
+
+      <!-- ===== الاختبارات ===== -->
+      <section id="view-tests" class="view hidden">
+        <h2 class="section-title">اختبارات المقاولين</h2>
+        <div class="tests-toolbar">
+          <div class="tests-input">
+            <label for="tests-contractor">اسم المقاول</label>
+            <input type="text" id="tests-contractor" list="contractors-dl" placeholder="اكتب أو اختر اسم المقاول" autocomplete="off">
+            <datalist id="contractors-dl"></datalist>
+          </div>
+          <button id="btn-contractor-report" class="btn-primary">تقرير شامل للمقاول — طباعة / PDF</button>
+        </div>
+        <div class="stats-grid tests-stats">
+          <div class="stat-card stat-total">
+            <span class="stat-num" id="tests-total">0</span>
+            <span class="stat-label">إجمالي الاختبارات</span>
+          </div>
+          <div class="stat-card stat-pass">
+            <span class="stat-num" id="tests-pass">0</span>
+            <span class="stat-label">اختبارات ناجحة</span>
+          </div>
+          <div class="stat-card stat-fail">
+            <span class="stat-num" id="tests-fail">0</span>
+            <span class="stat-label">اختبارات راسبة</span>
+          </div>
+        </div>
+        <form id="test-form">
+          <div class="test-form-grid">
+            <input type="text" id="t-name" placeholder="اسم الاختبار *" required>
+            <select id="t-result">
+              <option value="ناجح">ناجح</option>
+              <option value="راسب">راسب</option>
+            </select>
+            <input type="date" id="t-date" title="تاريخ الاختبار">
+            <input type="text" id="t-notes" placeholder="ملاحظات (اختياري)">
+            <button type="submit" id="t-save" class="btn-primary">+ إضافة الاختبار</button>
+          </div>
+          <div id="tests-error" class="error-box hidden"></div>
+        </form>
+        <div id="tests-table-wrap"></div>
       </section>
 
       <!-- ===== التقارير ===== -->
@@ -129,14 +166,20 @@
           <input type="text" id="report-subtitle" value="الإدارة العامة لجودة المشاريع">
           <label for="report-author">أعدّه</label>
           <input type="text" id="report-author" placeholder="اسم الموظف">
-          <label for="report-scope">نطاق التقرير</label>
-          <select id="report-scope">
-            <option value="all">كل المشاريع</option>
-            <option value="electricity_company">شركة الكهرباء السعودية</option>
-            <option value="water_company">شركة المياه الوطنية</option>
-            <option value="telecom_company">شركة الاتصالات السعودية</option>
-            <option value="other">أخرى</option>
+          <label for="report-contractor">نطاق التقرير — المقاول</label>
+          <select id="report-contractor">
+            <option value="all">كل المقاولين</option>
           </select>
+          <div class="date-range">
+            <div>
+              <label for="report-from">من تاريخ</label>
+              <input type="date" id="report-from">
+            </div>
+            <div>
+              <label for="report-to">إلى تاريخ</label>
+              <input type="date" id="report-to">
+            </div>
+          </div>
           <label class="check-line">
             <input type="checkbox" id="report-images">
             تقرير بالصور (صفحة مستقلة لكل مشروع)
@@ -158,18 +201,17 @@
     <div class="modal">
       <h3 id="modal-title">إضافة مشروع</h3>
       <form id="project-form">
-        <label for="f-file">صورة المشروع</label>
-        <input type="file" id="f-file" accept="image/*">
-        <img id="f-preview" class="form-preview hidden" alt="معاينة الصورة">
+        <label>صور المشروع (حتى 5 صور)</label>
+        <div class="upload-row">
+          <button type="button" id="f-pick-btn" class="btn-ghost">اختيار من المعرض</button>
+          <button type="button" id="f-camera-btn" class="btn-ghost">تصوير مباشر بالكاميرا</button>
+        </div>
+        <input type="file" id="f-file" accept="image/*" multiple class="visually-hidden">
+        <input type="file" id="f-camera" accept="image/*" capture="environment" class="visually-hidden">
+        <p class="upload-hint">بعد الاختيار أو التصوير تظهر الصور أدناه — اكتب تصنيفاً لكل صورة (اختياري)</p>
+        <div id="f-images-list"></div>
         <label for="f-projectName">اسم المشروع *</label>
         <input type="text" id="f-projectName" required>
-        <label for="f-category">الجهة المالكة *</label>
-        <select id="f-category" required>
-          <option value="electricity_company">شركة الكهرباء السعودية</option>
-          <option value="water_company">شركة المياه الوطنية</option>
-          <option value="telecom_company">شركة الاتصالات السعودية</option>
-          <option value="other">أخرى</option>
-        </select>
         <label for="f-contractor">المقاول</label>
         <input type="text" id="f-contractor">
         <label for="f-location">الموقع</label>
