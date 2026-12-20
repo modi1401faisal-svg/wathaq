@@ -10,12 +10,24 @@
       تشترط كلمة مرور بطول 8 أحرف على الأقل)
    - يستطيع كل موظف تغيير كلمة مروره لاحقاً من زر «كلمة المرور»
 
+   المشاريع (بعد التحديث):
+   - حذف حقل «الجهة المالكة» نهائياً من النماذج والبحث والتقارير
+   - رفع حتى 5 صور للمشروع الواحد (من المعرض أو بالتصوير المباشر بالكاميرا)
+   - تصنيف مستقل مكتوب لكل صورة، ويظهر في البطاقات والتقارير
+   - البحث باسم المقاول أو باسم المشروع فقط
+   - إحصائية لكل مقاول بالمشاريع والصور والاختبارات
+
+   الاختبارات (تبويب جديد):
+   - إضافة اختبارات لكل مقاول (اسم الاختبار، النتيجة ناجح/راسب، التاريخ، ملاحظات)
+   - عدّاد للاختبارات الناجحة والراسبة لكل مقاول
+   - زر «تقرير شامل للمقاول — طباعة/PDF» يجمع مشاريعه وصوره واختباراته
+
    التقارير:
-   - تضمين الصور مفعّل افتراضياً — التقرير بالصور: صفحة لكل مقاول
-     (تضم مشاريع المقاول مع صورها وبياناتها، وتكمل في صفحات تالية عند الحاجة)
-   - أزرار «تعديل» و«حذف» داخل معاينة التقرير (على الشاشة فقط —
-     لا تُطبع في PDF ولا تُنسخ إلى Word)
-   - زر «استخراج الصور»: تنزيل صور المشاريع كملفات مستقلة لبرامج أخرى
+   - تحديد الفترة: من تاريخ — إلى تاريخ
+   - نطاق التقرير باسم المقاول (كل المقاولين أو مقاول محدد)
+   - تقرير بالصور: صفحة لكل مقاول (مشاريعه بصورها وتصنيفاتها + جدول اختباراته)
+   - أزرار «تعديل» و«حذف» داخل المعاينة (لا تُطبع ولا تُنسخ إلى Word)
+   - زر «استخراج الصور»: تنزيل صور المشاريع كملفات مستقلة
    - مخطط إحصائيات في لوحة المعلومات وداخل التقرير (PDF و Word)
 
    إصلاح الجوال (iPhone و Safari وجميع متصفحات iOS):
@@ -24,11 +36,11 @@
      استجابة على الجوال رغم عمله تماماً على الكمبيوتر.
    - الحل: نفس آلية حزمة Appwrite الرسمية (X-Fallback-Cookies):
      السحابة ترسل بيانات الجلسة في ترويسة الاستجابة، نخزّنها محلياً
-     في المتصفح (localStorage) ونرسلها في ترويسة كل طلب لاحق،
-     فيعمل الدخول والصور والتقارير على الجوال دون أي تغيير
-     في قاعدة البيانات أو الحسابات أو بيانات الموظفين.
-   - كما أُضيفت معالجة مرئية لكل الأخطاء (لا فشل صامت بعد الآن)،
-     وربط مباشر بزر «تسجيل الدخول» بجانب حدث النموذج لضمان العمل على كل الأجهزة.
+     في المتصفح (localStorage) ونرسلها في ترويسة كل طلب لاحق.
+   - كما أُضيفت معالجة مرئية لكل الأخطاء (لا فشل صامت)، وربط مباشر
+     بزر «تسجيل الدخول» بجانب حدث النموذج لضمان العمل على كل الأجهزة.
+   - ملاحظة توافق مهمة: هذا الملف يكتب بجملة JavaScript قديمة متوافقة
+     مع iOS القديم (بدون ?./??) حتى لا يفشل تحميله في أي متصفح.
    ============================================================ */
 
 // ========================= 1) الإعدادات العامة (معرّفات عامة فقط) =========================
@@ -37,18 +49,14 @@ const ENDPOINT   = "https://fra.cloud.appwrite.io/v1";   // عنوان السح�
 const PROJECT_ID = "6b2241c40017e2b61aa7";               // معرّف المشروع (عام - ليس سراً)
 const DATABASE_ID = "6b2248b700258bb3d085";              // معرّف قاعدة البيانات
 const COLLECTION_ID = "6b224905001d0729ef7e";            // معرّف جدول المشاريع
+const TESTS_COLLECTION_ID = "tests";                     // معرّف جدول اختبارات المقاولين
 const BUCKET_ID  = "project-images";                     // معرّف مستودع الصور
 
 // رابط شعار الأمانة (مفتوح للجمهور - يظهر في كل شاشة وفي التقارير)
 const LOGO_URL = ENDPOINT + "/storage/buckets/" + BUCKET_ID + "/files/logo-ahsa/view?project=" + PROJECT_ID;
 
-// التصنيفات الثلاثة + أخرى
-const CATS = {
-  electricity_company: { label: "شركة الكهرباء السعودية",  short: "كهرباء",    cls: "cat-electricity" },
-  water_company:       { label: "شركة المياه الوطنية",     short: "مياه",      cls: "cat-water" },
-  telecom_company:     { label: "شركة الاتصالات السعودية", short: "اتصالات",   cls: "cat-telecom" },
-  other:               { label: "أخرى",                    short: "أخرى",      cls: "cat-other" },
-};
+// الحد الأقصى لعدد صور المشروع الواحد
+const MAX_IMAGES = 5;
 
 // ========================= 1-ب) نظام الدخول باسم الموظف =========================
 
@@ -109,7 +117,7 @@ function translateError(err) {
     user_unauthorized: "لا تملك صلاحية تنفيذ هذا الإجراء",
     general_rate_limit_exceeded: "محاولات كثيرة — انتظر لحظة ثم أعد المحاولة",
     storage_file_not_found: "الملف غير موجود في السحابة",
-    document_missing_attributes: "تأكد من تعبئة الحقول الإلزامية (اسم المشروع والجهة المالكة)",
+    document_missing_attributes: "تأكد من تعبئة الحقول الإلزامية (اسم المشروع)",
     general_argument_invalid: "بيانات غير صحيحة — راجع الحقول المدخلة",
   };
   if (map[code]) return map[code];
@@ -120,7 +128,6 @@ function translateError(err) {
 
 // متصفحات iOS تحجب كوكيز الطرف الثالث، فنخزن بيانات الجلسة محلياً ونرسلها
 // في ترويسة X-Fallback-Cookies — وهي نفس آلية حزمة Appwrite الرسمية
-// (يستخدم نفس المفتاح cookieFallback لتوافق الجلسات مع الحزمة الرسمية)
 const FALLBACK_KEY = "cookieFallback";
 
 function getFallback() {
@@ -425,19 +432,19 @@ async function saveNewPassword(ev) {
   }
 }
 
-// ========================= 3-ج) أدوات التقارير: الصور افتراضياً + استخراج الصور =========================
+// ========================= 3-ج) أدوات التقارير: زر استخراج الصور =========================
 
 function buildReportTools() {
   // تضمين الصور في التقرير مفعّل افتراضياً (يمكن إلغاؤه يدوياً)
   const cb = $("report-images");
   if (cb) {
     cb.checked = true;
-    // تحديث نص الخيار ليعكس أسلوب الصفحة لكل مقاول
+    // تحديث نص الخيار ليعكس أسلوب الصفحة لكل مقاول مع الاختبارات
     const line = cb.closest(".check-line");
     if (line) {
       line.textContent = "";
       line.appendChild(cb);
-      line.appendChild(document.createTextNode(" تقرير بالصور (صفحة لكل مقاول مع صور مشاريعه)"));
+      line.appendChild(document.createTextNode(" تقرير بالصور الشامل (صفحة لكل مقاول مع صور مشاريعه واختباراته)"));
     }
   }
   // إخفاء أزرار التعديل والحذف وشريط التنبيه عند الطباعة أو حفظ PDF
@@ -463,7 +470,10 @@ function buildReportTools() {
 
 // استخراج الصور: تنزيل صور المشاريع ضمن نطاق التقرير كملفات مستقلة على الجهاز
 async function extractImages() {
-  const list = reportList().filter((p) => p.imageUrl);
+  const list = [];
+  reportList().forEach((p) => {
+    (p.images || []).forEach((im, i) => { if (im && im.url) list.push({ p: p, im: im, idx: i }); });
+  });
   if (!list.length) { toast("لا توجد صور ضمن النطاق المحدد", true); return; }
   const btn = $("btn-report-images");
   const oldLabel = btn.textContent;
@@ -472,18 +482,19 @@ async function extractImages() {
   let done = 0, failed = 0;
   try {
     for (let i = 0; i < list.length; i++) {
-      const p = list[i];
+      const item = list[i];
       btn.textContent = "جارٍ التنزيل " + (i + 1) + "/" + list.length + "...";
       try {
-        const fileId = (String(p.imageUrl).match(/\/files\/([^\/?]+)/) || [])[1];
+        const fileId = (String(item.im.url).match(/\/files\/([^\/?]+)/) || [])[1];
         if (!fileId) throw new Error("no-file");
         const blob = await apiBlob("/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view");
         let ext = String(blob.type || "image/jpeg").split("/").pop() || "jpeg";
         if (ext === "jpeg") ext = "jpg";
         if (ext === "svg+xml") ext = "svg";
-        const c = CATS[p.category] || CATS.other;
-        const safe = (p.projectName || "مشروع").replace(/[\\\/:*?"<>|]/g, " ").trim().slice(0, 60) || "مشروع";
-        const name = String(i + 1).padStart(2, "0") + "-" + c.short + "-" + safe + "." + ext;
+        const contractor = (String(item.p.contractorName || "").trim() || "بدون-مقاول").replace(/[\\\/:*?"<>|]/g, " ").trim();
+        const proj = (item.p.projectName || "مشروع").replace(/[\\\/:*?"<>|]/g, " ").trim().slice(0, 50) || "مشروع";
+        const label = item.im.label ? String(item.im.label).replace(/[\\\/:*?"<>|]/g, " ").trim().slice(0, 40) : "";
+        const name = String(i + 1).padStart(2, "0") + "-" + contractor + "-" + proj + (label ? "-" + label : "") + "." + ext;
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = name;
@@ -510,7 +521,25 @@ async function extractImages() {
 // ========================= 4) تحميل البيانات وعرضها =========================
 
 let projects = [];            // كل المشاريع محملة من السحابة
+let tests = [];               // كل اختبارات المقاولين محملة من السحابة
 const blobCache = new Map();  // ذاكرة مؤقتة لروابط الصور المحمية
+
+// قراءة مصفوفة صور المشروع من الحقل المخزن (JSON) مع دعم المشاريع القديمة (صورة واحدة)
+function parseImages(d) {
+  try {
+    const raw = String(d.images || "").trim();
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        return arr
+          .filter((im) => im && im.url)
+          .map((im) => ({ fileId: im.fileId || "", url: im.url, label: im.label || "", fileName: im.fileName || "" }));
+      }
+    }
+  } catch (e) {}
+  if (d.imageUrl) return [{ fileId: "", url: d.imageUrl, label: "", fileName: d.fileName || "" }];
+  return [];
+}
 
 async function fetchAll() {
   const out = [];
@@ -529,13 +558,36 @@ async function fetchAll() {
   return out.map((d) => ({
     id: d.$id,
     projectName: d.projectName || "",
-    category: d.category || "other",
     contractorName: d.contractorName || "",
     location: d.location || "",
     projectDate: d.projectDate ? String(d.projectDate).slice(0, 10) : "",
     notes: d.notes || "",
-    imageUrl: d.imageUrl || "",
-    fileName: d.fileName || "",
+    images: parseImages(d),
+    enteredBy: d.enteredBy || "",
+    createdAt: d.$createdAt || "",
+  }));
+}
+
+async function fetchTests() {
+  const out = [];
+  let offset = 0;
+  for (;;) {
+    const res = await api(
+      "/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID +
+      "/documents?limit=100&offset=" + offset
+    );
+    out.push(...(res.documents || []));
+    if (!res.documents || res.documents.length < 100) break;
+    offset += 100;
+  }
+  out.sort((a, b) => String(b.$createdAt || "").localeCompare(String(a.$createdAt || "")));
+  return out.map((d) => ({
+    id: d.$id,
+    contractorName: d.contractorName || "",
+    testName: d.testName || "",
+    result: d.result || "",
+    testDate: d.testDate ? String(d.testDate).slice(0, 10) : "",
+    notes: d.notes || "",
     enteredBy: d.enteredBy || "",
     createdAt: d.$createdAt || "",
   }));
@@ -546,8 +598,14 @@ async function refreshData(silent) {
   syncBusy(true);
   try {
     projects = await fetchAll();
+    try { tests = await fetchTests(); } catch (e) {
+      if (e.code === "user_session_not_found") throw e;
+      tests = [];
+    }
     renderDashboard();
     renderProjects();
+    renderTests();
+    refreshContractorInputs();
   } catch (e) {
     if (e.code === "user_session_not_found") { showLoginAgain(); return; }
     toast(e.message, true);
@@ -561,15 +619,39 @@ function showLoginAgain() {
   $("login-screen").classList.remove("hidden");
 }
 
+// قائمة أسماء المقاولين (من المشاريع والاختبارات معاً بدون تكرار ومرتبة)
+function contractorOptions() {
+  const set = {};
+  projects.forEach((p) => { const n = String(p.contractorName || "").trim(); if (n) set[n] = true; });
+  tests.forEach((t) => { const n = String(t.contractorName || "").trim(); if (n) set[n] = true; });
+  return Object.keys(set).sort((a, b) => a.localeCompare(b, "ar"));
+}
+
+// تعبئة قائمة نطاق التقرير + قائمة اقتراح أسماء المقاولين في تبويب الاختبارات
+function refreshContractorInputs() {
+  const names = contractorOptions();
+  const dl = $("contractors-dl");
+  if (dl) dl.innerHTML = names.map((n) => '<option value="' + esc(n) + '"></option>').join("");
+  const sel = $("report-contractor");
+  if (sel) {
+    const cur = sel.value || "all";
+    sel.innerHTML = '<option value="all">كل المقاولين</option>' +
+      names.map((n) => '<option value="' + esc(n) + '">' + esc(n) + "</option>").join("");
+    sel.value = (cur === "all" || names.indexOf(cur) !== -1) ? cur : "all";
+  }
+}
+
 // لوحة المعلومات
 function renderDashboard() {
-  const counts = { electricity_company: 0, water_company: 0, telecom_company: 0, other: 0 };
-  projects.forEach((p) => { if (counts[p.category] !== undefined) counts[p.category]++; });
+  const contractors = contractorOptions();
+  const totalImgs = projects.reduce((s, p) => s + (p.images ? p.images.length : 0), 0);
+  const passN = tests.filter((t) => t.result === "ناجح").length;
+  const failN = tests.filter((t) => t.result === "راسب").length;
   $("stat-total").textContent = projects.length;
-  $("stat-electricity").textContent = counts.electricity_company;
-  $("stat-water").textContent = counts.water_company;
-  $("stat-telecom").textContent = counts.telecom_company;
-  $("stat-other").textContent = counts.other;
+  $("stat-contractors").textContent = contractors.length;
+  $("stat-images").textContent = totalImgs;
+  $("stat-tests-pass").textContent = passN;
+  $("stat-tests-fail").textContent = failN;
   const recent = $("recent-grid");
   const first = projects.slice(0, 6);
   recent.innerHTML = first.length
@@ -577,6 +659,7 @@ function renderDashboard() {
     : '<div class="empty" style="grid-column:1/-1">لا توجد مشاريع بعد — ابدأ من تبويب «المشاريع»</div>';
   resolveImagesIn(recent);
   renderStats();
+  renderContractorStats();
 }
 
 // شعار الإدارة أعلى الصفحة الرئيسية (لوحة المعلومات)
@@ -594,7 +677,7 @@ function buildDeptBanner() {
   view.insertBefore(b, view.firstChild);
 }
 
-// مخطط الإحصائيات في لوحة المعلومات (يُبنى مرة واحدة ويُحدّث مع كل مزامنة)
+// مخطط الإحصائيات في لوحة المعلومات (توزيع المشاريع على المقاولين)
 function buildStatsUI() {
   const view = $("view-dashboard");
   if (!view || $("stats-chart")) return;
@@ -603,7 +686,7 @@ function buildStatsUI() {
   box.style.cssText =
     "background:#FFFFFF;border:1px solid #E3D9BF;border-radius:14px;padding:16px 18px;margin-top:18px;box-shadow:0 2px 10px rgba(27,42,78,0.06)";
   const h = document.createElement("h3");
-  h.textContent = "الإحصائيات — توزيع المشاريع";
+  h.textContent = "الإحصائيات — توزيع المشاريع على المقاولين";
   h.style.cssText = "margin:0 0 10px;color:#1B2A4E;font-size:16px";
   const holder = document.createElement("div");
   holder.id = "stats-bars";
@@ -617,19 +700,24 @@ function buildStatsUI() {
 function renderStats() {
   const holder = $("stats-bars");
   if (!holder) return;
-  const counts = { electricity_company: 0, water_company: 0, telecom_company: 0, other: 0 };
-  projects.forEach((p) => { if (counts[p.category] !== undefined) counts[p.category]++; });
+  // عدد مشاريع كل مقاول
+  const counts = {};
+  projects.forEach((p) => {
+    const n = String(p.contractorName || "").trim() || "بدون مقاول";
+    counts[n] = (counts[n] || 0) + 1;
+  });
+  const keys = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 8);
   const total = projects.length || 1;
-  const colors = { electricity_company: "#C9A961", water_company: "#8B6F47", telecom_company: "#1B2A4E", other: "#A89B7E" };
-  const rows = Object.keys(CATS).map((key) => {
-    const c = CATS[key];
-    const n = counts[key];
+  const colors = ["#C9A961", "#8B6F47", "#1B2A4E", "#A89B7E", "#D9A441", "#5C4A30", "#2A3C66", "#B08D57"];
+  const rows = keys.map((k, i) => {
+    const n = counts[k];
     const pct = Math.round((n / total) * 100);
+    const color = colors[i % colors.length];
     return (
       '<div style="display:flex;align-items:center;gap:10px;margin:9px 0">' +
-        '<span style="min-width:80px;font-weight:700;color:#1B2A4E;font-size:13px">' + c.short + "</span>" +
+        '<span style="min-width:110px;font-weight:700;color:#1B2A4E;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(k) + "</span>" +
         '<div style="flex:1;height:14px;background:#F4ECD8;border:1px solid #DCD1B5;border-radius:8px;overflow:hidden">' +
-          '<i style="display:block;height:100%;width:' + pct + '%;background:' + colors[key] + '"></i>' +
+          '<i style="display:block;height:100%;width:' + pct + '%;background:' + color + '"></i>' +
         "</div>" +
         '<b style="min-width:90px;font-size:12.5px;color:#8B6F47;text-align:left">' + n + " (" + pct + "%)</b>" +
       "</div>"
@@ -639,20 +727,47 @@ function renderStats() {
     '<div style="display:flex;justify-content:space-between;font-size:12px;color:#8B6F47;margin-bottom:6px">' +
       "<span>إجمالي المشاريع: " + projects.length + "</span>" +
       "<span>النسب من إجمالي المشاريع الموثقة</span>" +
-    "</div>" + rows;
+    "</div>" +
+    (rows || '<div style="color:#8B6F47;font-size:12.5px">لا توجد مشاريع بعد</div>');
 }
 
-// المشاريع مع البحث والتصفية
+// جدول إحصائية كل مقاول: المشاريع والصور والاختبارات الناجحة والراسبة
+function renderContractorStats() {
+  const holder = $("contractors-stats");
+  if (!holder) return;
+  const rows = [];
+  const names = contractorOptions();
+  names.forEach((name) => {
+    const list = projects.filter((p) => (String(p.contractorName || "").trim() || "بدون مقاول") === name);
+    const imgs = list.reduce((s, p) => s + (p.images ? p.images.length : 0), 0);
+    const tList = tests.filter((t) => String(t.contractorName || "").trim() === name);
+    const passN = tList.filter((t) => t.result === "ناجح").length;
+    const failN = tList.filter((t) => t.result === "راسب").length;
+    rows.push(
+      "<tr>" +
+        '<td class="cs-name">' + esc(name) + "</td>" +
+        "<td>" + list.length + "</td>" +
+        "<td>" + imgs + "</td>" +
+        '<td style="color:#2C6B50;font-weight:700">' + passN + "</td>" +
+        '<td style="color:#7B2D26;font-weight:700">' + failN + "</td>" +
+      "</tr>"
+    );
+  });
+  holder.innerHTML = rows.length
+    ? '<table class="cs-table">' +
+        "<thead><tr><th>المقاول</th><th>المشاريع</th><th>الصور</th><th>اختبارات ناجحة</th><th>اختبارات راسبة</th></tr></thead>" +
+        "<tbody>" + rows.join("") + "</tbody>" +
+      "</table>"
+    : '<div class="empty">لا توجد بيانات بعد — أضف مشاريع أو اختبارات لتظهر الإحصائيات</div>';
+}
+
+// المشاريع مع البحث باسم المقاول أو اسم المشروع
 function renderProjects() {
-  const term = $("search-input").value.trim();
-  const cat = $("filter-select").value;
+  const term = $("search-input").value.trim().toLowerCase();
   let list = projects;
-  if (cat !== "all") list = list.filter((p) => p.category === cat);
   if (term) {
-    const t = term.toLowerCase();
     list = list.filter((p) =>
-      (p.projectName + " " + p.contractorName + " " + p.location + " " + p.notes)
-        .toLowerCase().includes(t)
+      (p.projectName + " " + p.contractorName).toLowerCase().indexOf(term) !== -1
     );
   }
   const grid = $("projects-grid");
@@ -663,24 +778,26 @@ function renderProjects() {
   resolveImagesIn(grid);
 }
 
-// بطاقة مشروع (تطابق تصميم style.css)
+// بطاقة مشروع (تطابق تصميم style.css) — بدون الجهة المالكة وعدد الصور يظهر
 function cardHtml(p) {
-  const c = CATS[p.category] || CATS.other;
-  const media = p.imageUrl
-    ? '<img alt="صورة المشروع" data-img="' + esc(p.imageUrl) + '">'
+  const first = p.images && p.images.length ? p.images[0] : null;
+  const media = first
+    ? '<img alt="صورة المشروع" data-img="' + esc(first.url) + '">'
     : '<div class="no-img">لا توجد صورة</div>';
+  const imgCount = p.images ? p.images.length : 0;
   return (
     '<div class="card">' +
       '<div class="card-media">' + media + "</div>" +
       '<div class="card-body">' +
         '<div class="card-top">' +
           '<h3 class="card-title">' + esc(p.projectName) + "</h3>" +
-          '<span class="badge ' + c.cls + '">' + c.short + "</span>" +
+          (imgCount > 1 ? '<span class="badge cat-other">' + imgCount + " صور</span>" : "") +
         "</div>" +
         '<div class="card-meta">' +
           '<div class="meta-row"><span class="meta-k">المقاول:</span><span class="meta-v">' + (esc(p.contractorName) || "—") + "</span></div>" +
           '<div class="meta-row"><span class="meta-k">الموقع:</span><span class="meta-v">' + (esc(p.location) || "—") + "</span></div>" +
           '<div class="meta-row"><span class="meta-k">التاريخ:</span><span class="meta-v">' + (esc(p.projectDate) || "—") + "</span></div>" +
+          '<div class="meta-row"><span class="meta-k">الصور:</span><span class="meta-v">' + (imgCount ? imgCount + (imgCount === 1 ? " صورة" : " صور") : "—") + "</span></div>" +
         "</div>" +
         '<div class="card-actions">' +
           '<button class="icon-btn" data-act="edit" data-id="' + p.id + '">تعديل</button>' +
@@ -706,55 +823,82 @@ function resolveImagesIn(container) {
         img.src = objUrl;
       })
       .catch(() => {
-        const box = img.closest(".card-media, .rp-photo");
+        const box = img.closest(".card-media, .rp-photo, .rp-imgframe");
         if (box) box.innerHTML = '<div class="no-img">تعذر تحميل الصورة</div>';
       });
   });
 }
 
-// ========================= 5) نافذة إضافة / تعديل مشروع =========================
+// ========================= 5) نافذة إضافة / تعديل مشروع (حتى 5 صور + تصنيف كل صورة) =========================
 
 let editingId = null;
+let editImages = [];     // الصور الموجودة في المشروع (وضع التعديل)
+let removedImages = [];  // الصور الموجودة التي أزالها المستخدم (تُحذف ملفاتها بعد الحفظ)
+let newFiles = [];       // الملفات الجديدة المختارة {file, label, preview}
 
 function openModal(mode, p) {
   editingId = mode === "edit" ? p.id : null;
   $("modal-title").textContent = mode === "edit" ? "تعديل المشروع" : "إضافة مشروع";
   $("f-projectName").value = p ? p.projectName : "";
-  $("f-category").value = p ? p.category : "electricity_company";
   $("f-contractor").value = p ? p.contractorName : "";
   $("f-location").value = p ? p.location : "";
   $("f-date").value = p ? p.projectDate : "";
   $("f-notes").value = p ? p.notes : "";
-  $("f-file").value = "";
+  editImages = p ? (p.images || []).map((im) => ({ fileId: im.fileId, url: im.url, label: im.label, fileName: im.fileName })) : [];
+  removedImages = [];
+  newFiles = [];
+  renderImagesQueue();
   $("f-error").classList.add("hidden");
-  const prev = $("f-preview");
-  if (p && p.imageUrl) {
-    prev.src = "";
-    prev.classList.remove("hidden");
-    resolveImageDirect(p.imageUrl, prev);
-  } else {
-    prev.classList.add("hidden");
-  }
   $("modal-overlay").classList.remove("hidden");
 }
 
 function closeModal() {
-  $("modal-overlay").classList.add("hidden");
+  newFiles.forEach((nf) => { try { URL.revokeObjectURL(nf.preview); } catch (e) {} });
+  newFiles = [];
+  removedImages = [];
+  editImages = [];
   editingId = null;
+  $("modal-overlay").classList.add("hidden");
 }
 
-// تحميل صورة مباشرة لعنصر معين (للمعاينة في النافذة)
-function resolveImageDirect(url, imgEl) {
-  const fileId = (url.match(/\/files\/([^\/?]+)/) || [])[1];
-  if (!fileId) return;
-  if (blobCache.has(fileId)) { imgEl.src = blobCache.get(fileId); return; }
-  apiBlob("/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view")
-    .then((blob) => {
-      const objUrl = URL.createObjectURL(blob);
-      blobCache.set(fileId, objUrl);
-      imgEl.src = objUrl;
-    })
-    .catch(() => imgEl.classList.add("hidden"));
+// عرض قائمة الصور داخل النافذة (موجودة + جديدة) مع خانة تصنيف لكل صورة
+function renderImagesQueue() {
+  const list = $("f-images-list");
+  let html = "";
+  editImages.forEach((im, i) => {
+    html +=
+      '<div class="img-row">' +
+        '<img class="img-thumb" alt="صورة" data-img="' + esc(im.url) + '">' +
+        '<div class="img-row-body">' +
+          '<input type="text" class="img-label" placeholder="تصنيف الصورة (مثال: حفر الأساسات)" data-kind="existing" data-idx="' + i + '" value="' + esc(im.label) + '">' +
+          '<button type="button" class="icon-btn danger img-remove" data-kind="existing" data-idx="' + i + '">إزالة الصورة</button>' +
+        "</div>" +
+      "</div>";
+  });
+  newFiles.forEach((nf, i) => {
+    html +=
+      '<div class="img-row">' +
+        '<img class="img-thumb" src="' + esc(nf.preview) + '" alt="صورة">' +
+        '<div class="img-row-body">' +
+          '<input type="text" class="img-label" placeholder="تصنيف الصورة (مثال: حفر الأساسات)" data-kind="new" data-idx="' + i + '" value="' + esc(nf.label) + '">' +
+          '<button type="button" class="icon-btn danger img-remove" data-kind="new" data-idx="' + i + '">إزالة الصورة</button>' +
+        "</div>" +
+      "</div>";
+  });
+  list.innerHTML = html || '<p class="upload-empty">لم تُضف صور بعد — الحد الأقصى ' + MAX_IMAGES + " صور للمشروع</p>";
+  resolveImagesIn(list);
+}
+
+// استقبال الصور المختارة أو المصوّرة مباشرة (من المعرض أو الكاميرا)
+function addPickedFiles(fileList) {
+  const files = Array.prototype.slice.call(fileList || []).filter((f) => f && f.type && f.type.indexOf("image/") === 0);
+  let rejected = false;
+  files.forEach((f) => {
+    if (editImages.length + newFiles.length >= MAX_IMAGES) { rejected = true; return; }
+    newFiles.push({ file: f, label: "", preview: URL.createObjectURL(f) });
+  });
+  if (rejected) toast("الحد الأقصى " + MAX_IMAGES + " صور للمشروع — لم تُضف الصور الزائدة", true);
+  renderImagesQueue();
 }
 
 // ضغط الصورة قبل الرفع (تسريع وتوفير مساحة — بحد 1600 بكسل)
@@ -808,23 +952,21 @@ async function deleteStorageFile(imageUrl) {
   try { await api("/storage/buckets/" + BUCKET_ID + "/files/" + fileId, { method: "DELETE" }); } catch (ignore) {}
 }
 
-// حفظ (إضافة أو تعديل)
+// حفظ (إضافة أو تعديل) — يرفع الصور الجديدة ويحفظ تصنيف كل صورة
 async function saveProject(ev) {
   ev.preventDefault();
   const errBox = $("f-error");
   errBox.classList.add("hidden");
   const projectName = $("f-projectName").value.trim();
-  const category = $("f-category").value;
-  if (!projectName || !category) {
-    errBox.textContent = "اسم المشروع والجهة المالكة إلزاميان";
+  if (!projectName) {
+    errBox.textContent = "اسم المشروع إلزامي";
     errBox.classList.remove("hidden");
     return;
   }
-  const fileInput = $("f-file");
-  const file = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
   const editing = editingId ? projects.find((p) => p.id === editingId) : null;
-  if (!editing && !file) {
-    errBox.textContent = "اختر صورة للمشروع من فضلك";
+  const totalImages = editImages.length + newFiles.length;
+  if (!editingId && totalImages === 0) {
+    errBox.textContent = "أضف صورة واحدة للمشروع على الأقل (حتى " + MAX_IMAGES + " صور)";
     errBox.classList.remove("hidden");
     return;
   }
@@ -832,34 +974,46 @@ async function saveProject(ev) {
   btn.disabled = true;
   btn.textContent = editingId ? "جارٍ التحديث..." : "جارٍ الحفظ...";
   try {
+    // رفع الصور الجديدة واحدة تلو الأخرى
+    const uploaded = [];
+    for (let i = 0; i < newFiles.length; i++) {
+      btn.textContent = "جارٍ رفع الصورة " + (i + 1) + " من " + newFiles.length + "...";
+      const compressed = await compressImage(newFiles[i].file);
+      const fileId = await uploadImage(compressed);
+      uploaded.push({
+        fileId: fileId,
+        url: ENDPOINT + "/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view?project=" + PROJECT_ID,
+        label: newFiles[i].label,
+        fileName: compressed.name,
+      });
+    }
+    // الصور النهائية: الموجودة المتبقية + الجديدة (تصنيف كل صورة محفوظ)
+    const finalImages = editImages
+      .map((im) => ({ fileId: im.fileId, url: im.url, label: im.label, fileName: im.fileName }))
+      .concat(uploaded);
+    const first = finalImages.length ? finalImages[0] : null;
     const data = {
-      projectName,
-      category,
+      projectName: projectName,
       contractorName: $("f-contractor").value.trim(),
       location: $("f-location").value.trim(),
       notes: $("f-notes").value.trim(),
       enteredBy: (currentUser && (currentUser.name || currentUser.email)) || "",
+      images: JSON.stringify(finalImages),
     };
+    if (first) { data.imageUrl = first.url; data.fileName = first.fileName; }
     const dateVal = $("f-date").value;
     if (dateVal) data.projectDate = dateVal;
-
-    if (file) {
-      toast("جارٍ رفع الصورة...");
-      const compressed = await compressImage(file);
-      const fileId = await uploadImage(compressed);
-      data.imageUrl = ENDPOINT + "/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view?project=" + PROJECT_ID;
-      data.fileName = compressed.name;
-    }
 
     if (editingId) {
       await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents/" + editingId,
         { method: "PUT", body: { data } });
-      if (file && editing && editing.imageUrl) await deleteStorageFile(editing.imageUrl);
-      toast("تم تحديث المشروع بنجاح");
+      // حذف ملفات الصور التي أزالها المستخدم من السحابة
+      for (let i = 0; i < removedImages.length; i++) await deleteStorageFile(removedImages[i].url);
+      toast("تم تحديث المشروع بنجاح" + (removedImages.length ? " وحذف " + removedImages.length + " صورة" : ""));
     } else {
       await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents",
         { method: "POST", body: { documentId: uid(), data } });
-      toast("تمت إضافة المشروع بنجاح");
+      toast("تمت إضافة المشروع بنجاح" + (finalImages.length > 1 ? " بـ " + finalImages.length + " صور" : ""));
     }
     closeModal();
     await refreshData(true);
@@ -885,11 +1039,12 @@ function askConfirm(text, onYes) {
 async function doDelete(id) {
   const p = projects.find((x) => x.id === id);
   if (!p) return;
-  askConfirm('هل تريد حذف المشروع "' + p.projectName + '" نهائياً؟ لا يمكن التراجع.', async () => {
+  const imgCount = p.images ? p.images.length : 0;
+  askConfirm('هل تريد حذف المشروع "' + p.projectName + '" نهائياً مع صوره (' + imgCount + " صورة)؟ لا يمكن التراجع.", async () => {
     try {
       await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents/" + id,
         { method: "DELETE" });
-      if (p.imageUrl) await deleteStorageFile(p.imageUrl);
+      for (let i = 0; i < (p.images || []).length; i++) await deleteStorageFile(p.images[i].url);
       toast("تم حذف المشروع");
       await refreshData(true);
       await refreshReportIfOpen();
@@ -907,9 +1062,28 @@ function todayAr() {
   catch (e) { return new Date().toISOString().slice(0, 10); }
 }
 
+// قائمة المشاريع ضمن نطاق التقرير: المقاول + فترة من تاريخ إلى تاريخ
 function reportList() {
-  const scope = $("report-scope").value;
-  return scope === "all" ? projects : projects.filter((p) => p.category === scope);
+  const c = $("report-contractor").value;
+  const from = $("report-from").value;
+  const to = $("report-to").value;
+  let list = projects;
+  if (c && c !== "all") list = list.filter((p) => (String(p.contractorName || "").trim() || "بدون مقاول") === c);
+  if (from) list = list.filter((p) => p.projectDate && p.projectDate >= from);
+  if (to) list = list.filter((p) => p.projectDate && p.projectDate <= to);
+  return list;
+}
+
+// الاختبارات ضمن نفس نطاق التقرير (المقاول + فترة تاريخ الاختبار)
+function reportTests() {
+  const c = $("report-contractor").value;
+  const from = $("report-from").value;
+  const to = $("report-to").value;
+  let list = tests;
+  if (c && c !== "all") list = list.filter((t) => String(t.contractorName || "").trim() === c);
+  if (from) list = list.filter((t) => t.testDate && t.testDate >= from);
+  if (to) list = list.filter((t) => t.testDate && t.testDate <= to);
+  return list;
 }
 
 // تجميع المشاريع حسب المقاول (للتقرير بالصور: صفحة لكل مقاول)
@@ -917,7 +1091,7 @@ function groupByContractor(list) {
   const groups = [];
   const index = new Map();
   list.forEach((p) => {
-    const name = String(p.contractorName || "").trim() || "مقاول غير محدد";
+    const name = String(p.contractorName || "").trim() || "بدون مقاول";
     if (!index.has(name)) {
       index.set(name, groups.length);
       groups.push({ name: name, items: [] });
@@ -948,38 +1122,42 @@ function rpFooter(pageNum, totalPages) {
   );
 }
 
-// غلاف التقرير
+// غلاف التقرير — إحصائيات المشاريع والمقاولين والصور والاختبارات
 function rpCover(title, subtitle, author, list, withImages) {
-  const counts = { electricity_company: 0, water_company: 0, telecom_company: 0, other: 0 };
-  list.forEach((p) => { if (counts[p.category] !== undefined) counts[p.category]++; });
-  const groups = withImages ? groupByContractor(list) : [];
+  const groups = groupByContractor(list);
+  const totalImgs = list.reduce((s, p) => s + (p.images ? p.images.length : 0), 0);
+  const tList = reportTests();
+  const passN = tList.filter((t) => t.result === "ناجح").length;
+  const failN = tList.filter((t) => t.result === "راسب").length;
+  const from = $("report-from").value;
+  const to = $("report-to").value;
+  const periodText = (from || to) ? "من " + (from || "البداية") + " إلى " + (to || "اليوم") : "كل التواريخ";
   const rows = [
     ["تاريخ التقرير:", todayAr()],
+    ["الفترة:", periodText],
     ["أعده:", author || "—"],
     ["إجمالي المشاريع:", String(list.length)],
+    ["عدد المقاولين:", String(groups.length)],
+    ["إجمالي الصور:", String(totalImgs)],
+    ["الاختبارات:", "ناجحة " + passN + " — راسبة " + failN],
   ];
-  if (withImages) rows.push(["عدد المقاولين:", String(groups.length)]);
-  rows.push(["نوع التقرير:", withImages ? "بالصور — صفحة لكل مقاول" : "تفصيلي بالجدول"]);
-  const dist = [
-    ["شركة الكهرباء السعودية:", counts.electricity_company],
-    ["شركة المياه الوطنية:", counts.water_company],
-    ["شركة الاتصالات السعودية:", counts.telecom_company],
-    ["أخرى:", counts.other],
-  ];
-  // أشرطة الإحصائيات (تظهر في غلاف التقرير)
+  if (withImages) rows.push(["نوع التقرير:", "شامل بالصور — صفحة لكل مقاول"]);
+
+  // أشرطة الإحصائيات: توزيع المشاريع على المقاولين (أعلى 6)
+  const cCounts = {};
+  list.forEach((p) => {
+    const n = String(p.contractorName || "").trim() || "بدون مقاول";
+    cCounts[n] = (cCounts[n] || 0) + 1;
+  });
+  const tops = Object.keys(cCounts).map((k) => [k, cCounts[k]]).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const total = list.length || 1;
-  const statBars = [
-    ["شركة الكهرباء السعودية", counts.electricity_company, "#C9A961"],
-    ["شركة المياه الوطنية", counts.water_company, "#8B6F47"],
-    ["شركة الاتصالات السعودية", counts.telecom_company, "#1B2A4E"],
-    ["أخرى", counts.other, "#A89B7E"],
-  ].map((r) => {
+  const statBars = tops.map((r) => {
     const pct = Math.round((r[1] / total) * 100);
     return (
       '<div style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:11.5px">' +
-        '<span style="min-width:150px;color:#1B2A4E">' + r[0] + "</span>" +
+        '<span style="min-width:150px;color:#1B2A4E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(r[0]) + "</span>" +
         '<div style="flex:1;height:13px;background:#F4ECD8;border:1px solid #C9A961;border-radius:7px;overflow:hidden">' +
-          '<i style="display:block;height:100%;width:' + pct + '%;background:' + r[2] + '"></i>' +
+          '<i style="display:block;height:100%;width:' + pct + '%;background:#C9A961"></i>' +
         "</div>" +
         '<b style="min-width:75px;color:#8B6F47">' + r[1] + " (" + pct + "%)</b>" +
       "</div>"
@@ -998,53 +1176,79 @@ function rpCover(title, subtitle, author, list, withImages) {
       '<div class="rp-cover-sub">' + esc(subtitle) + "</div>" +
       '<div class="rp-info-box">' +
         rows.map((r) => '<div class="rp-info-row"><b>' + r[0] + "</b><span>" + esc(r[1]) + "</span></div>").join("") +
-        '<div class="rp-info-sep"></div>' +
-        dist.map((r) => '<div class="rp-info-row"><b>' + r[0] + "</b><span>" + r[1] + "</span></div>").join("") +
       "</div>" +
       '<div class="rp-info-box" style="margin-top:12px">' +
-        '<div style="font-weight:bold;color:#1B2A4E;font-size:13px;margin-bottom:6px">الإحصائيات — توزيع المشاريع على الجهات</div>' +
-        statBars +
+        '<div style="font-weight:bold;color:#1B2A4E;font-size:13px;margin-bottom:6px">الإحصائيات — توزيع المشاريع على المقاولين</div>' +
+        (statBars || '<div style="color:#8B6F47;font-size:12px">لا توجد مشاريع ضمن النطاق</div>') +
       "</div>" +
       '<div class="rp-cover-foot">خاص بالاستخدام الداخلي — أمانة الأحساء</div>' +
     "</div>"
   );
 }
 
-// بطاقة مشروع داخل صفحة المقاول: الصورة والبيانات جنباً إلى جنب + أزرار تعديل وحذف
+// تقدير ارتفاع بطاقة المشروع داخل صفحة التقرير (لتوزيع متوازن على الصفحات)
+function estimateEntryHeight(p) {
+  const n = p.images ? p.images.length : 0;
+  if (n <= 1) return 285;
+  if (n <= 4) return 450;
+  return 650;
+}
+
+// بطاقة مشروع داخل صفحة المقاول: صوره كلها مع تصنيف كل صورة + أزرار تعديل وحذف
 function rpContractorEntry(p, num, ofTotal) {
-  const c = CATS[p.category] || CATS.other;
-  const photo = p.imageUrl
-    ? '<img alt="صورة المشروع" data-img="' + esc(p.imageUrl) +
-      '" style="width:100%;height:100%;object-fit:contain;display:block">'
-    : '<div class="no-img">لا توجد صورة</div>';
+  const imgs = p.images || [];
+  const imgCount = imgs.length;
   const info = [
     ["اسم المشروع:", p.projectName || "—"],
-    ["اسم الملف:", p.fileName || "—"],
-    ["الجهة المالكة:", c.label],
+    ["اسم الملف:", imgCount && imgs[0].fileName ? imgs[0].fileName : "—"],
     ["الموقع:", p.location || "—"],
     ["التاريخ:", p.projectDate || "—"],
     ["أدخله:", p.enteredBy || "—"],
     ["الملاحظات:", p.notes || "—"],
   ].map((r) => '<div class="rp-info-row"><b>' + r[0] + "</b><span>" + esc(r[1]) + "</span></div>").join("");
+  const tools =
+    '<span class="rp-tools">' +
+      '<button type="button" class="icon-btn" data-act="edit" data-id="' + p.id + '">تعديل</button>' +
+      '<button type="button" class="icon-btn danger" data-act="delete" data-id="' + p.id +
+        '" style="margin-right:6px">حذف</button>' +
+    "</span>";
+  let mediaHtml = "";
+  if (imgCount <= 1) {
+    // تخطيط مضغوط: الصورة والبيانات جنباً إلى جنب (صورة واحدة أو بلا صور)
+    const im = imgCount === 1 ? imgs[0] : null;
+    const caption = im && im.label
+      ? '<span style="position:absolute;bottom:0;right:0;left:0;background:rgba(250,245,233,.92);color:#5C4A30;font-size:11px;text-align:center;padding:2px 4px">التصنيف: ' + esc(im.label) + "</span>"
+      : "";
+    mediaHtml =
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;margin-top:8px">' +
+        '<div class="rp-photo" style="flex:0 0 40%;width:40%;min-width:210px;height:215px;background:#F4ECD8;' +
+          'border:1.5px solid #C9A961;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative;margin:0">' +
+          (im
+            ? '<img alt="صورة المشروع" data-img="' + esc(im.url) + '" style="width:100%;height:100%;object-fit:contain;display:block">' + caption
+            : '<div class="no-img">لا توجد صورة</div>') +
+        "</div>" +
+        '<div class="rp-info-card" style="flex:1 1 55%;width:auto;min-width:0;margin:0">' + info + "</div>" +
+      "</div>";
+  } else {
+    // عدة صور: شبكة صور مع تصنيف تحت كل صورة ثم بيانات المشروع
+    const imgsHtml = imgs.map((im) =>
+      '<figure class="rp-imgbox">' +
+        '<span class="rp-imgframe"><img alt="صورة المشروع" data-img="' + esc(im.url) + '"></span>' +
+        "<figcaption>" + (im.label ? esc(im.label) : "بدون تصنيف") + "</figcaption>" +
+      "</figure>"
+    ).join("");
+    mediaHtml =
+      '<div class="rp-imgs">' + imgsHtml + "</div>" +
+      '<div class="rp-info-card">' + info + "</div>";
+  }
   return (
     '<div style="background:#FFFFFF;border:1px solid #E3D9BF;border-radius:12px;padding:10px 12px;margin-bottom:14px">' +
       '<div class="rp-project-head" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
         "مشروع رقم <span>" + num + "</span> من " + ofTotal + " — " + esc(p.projectName) +
-        '<span class="badge ' + c.cls + '">' + c.short + "</span>" +
         '<i style="flex:1"></i>' +
-        '<span class="rp-tools">' +
-          '<button type="button" class="icon-btn" data-act="edit" data-id="' + p.id + '">تعديل</button>' +
-          '<button type="button" class="icon-btn danger" data-act="delete" data-id="' + p.id +
-            '" style="margin-right:6px">حذف</button>' +
-        "</span>" +
+        tools +
       "</div>" +
-      '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;margin-top:8px">' +
-        '<div class="rp-photo" style="flex:0 0 40%;width:40%;min-width:210px;height:215px;background:#F4ECD8;' +
-          'border:1.5px solid #C9A961;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center">' +
-          photo +
-        "</div>" +
-        '<div class="rp-info-card" style="flex:1 1 55%;width:auto;min-width:0;margin:0">' + info + "</div>" +
-      "</div>" +
+      mediaHtml +
     "</div>"
   );
 }
@@ -1056,36 +1260,21 @@ function buildReport() {
   const author = $("report-author").value.trim();
   const withImages = $("report-images").checked;
   const list = reportList();
+  const tList = reportTests();
 
-  // وضع الصور: تجميع المشاريع حسب المقاول — صفحة لكل مقاول
-  const PER_PAGE = 3; // عدد المشاريع في صفحة المقاول الواحدة
-  const groups = withImages ? groupByContractor(list) : [];
-  const totalPages = withImages
-    ? 1 + groups.reduce((sum, g) => sum + Math.max(1, Math.ceil(g.items.length / PER_PAGE)), 0)
-    : 1 + Math.max(1, Math.ceil(list.length / 14));
-  const promises = [];
-  let html = rpCover(title, subtitle, author, list, withImages);
-  // شريط تنبيه يظهر على الشاشة فقط ويخفى تلقائياً عند الطباعة
-  html +=
-    '<div class="rp-notice" style="background:#F4ECD8;border:1.5px dashed #C9A961;border-radius:10px;' +
-    'padding:10px 14px;margin:14px 0;color:#8B6F47;font-size:13px;text-align:center">' +
-    "أزرار «تعديل» و«حذف» تعمل من داخل المعاينة — ولا تظهر في النسخة المطبوعة (PDF) ولا في ملف Word" +
-    "</div>";
-  let page = 1;
+  const bodies = [];  // جسم كل صفحة (بدون الترويسة والتذييل)
 
   if (!withImages) {
+    // ===== التقرير التفصيلي بالجدول (بدون الجهة المالكة) =====
     const PER = 14;
     const pages = Math.max(1, Math.ceil(list.length / PER));
     for (let pi = 0; pi < pages; pi++) {
-      page++;
       const slice = list.slice(pi * PER, (pi + 1) * PER);
       const rows = slice.map((p, i) => {
-        const c = CATS[p.category] || CATS.other;
         return (
           "<tr>" +
             "<td>" + (pi * PER + i + 1) + "</td>" +
             "<td>" + esc(p.projectName) + "</td>" +
-            "<td>" + c.label + "</td>" +
             "<td>" + (esc(p.contractorName) || "—") + "</td>" +
             "<td>" + (esc(p.location) || "—") + "</td>" +
             "<td>" + (esc(p.projectDate) || "—") + "</td>" +
@@ -1093,51 +1282,107 @@ function buildReport() {
           "</tr>"
         );
       }).join("");
-      html +=
-        '<div class="report-page">' +
-          rpHeader(title, page, totalPages) +
-          '<div class="rp-body">' +
-            '<div class="rp-sec-title">التقرير التفصيلي للمشاريع (' + (pi * PER + 1) + " — " + (pi * PER + slice.length) + ")</div>" +
-            '<table class="rp-table">' +
-              "<thead><tr><th>م</th><th>اسم المشروع</th><th>الجهة المالكة</th><th>المقاول</th><th>الموقع</th><th>التاريخ</th><th>الملاحظات</th></tr></thead>" +
-              "<tbody>" + (rows || '<tr><td colspan="7">لا توجد مشاريع</td></tr>') + "</tbody>" +
-            "</table>" +
-          "</div>" +
-          rpFooter(page, totalPages) +
-        "</div>";
+      bodies.push(
+        '<div class="rp-sec-title">التقرير التفصيلي للمشاريع (' + (pi * PER + 1) + " — " + (pi * PER + slice.length) + ")</div>" +
+        '<table class="rp-table">' +
+          "<thead><tr><th>م</th><th>اسم المشروع</th><th>المقاول</th><th>الموقع</th><th>التاريخ</th><th>الملاحظات</th></tr></thead>" +
+          "<tbody>" + (rows || '<tr><td colspan="6">لا توجد مشاريع</td></tr>') + "</tbody>" +
+        "</table>"
+      );
     }
   } else {
-    // ===== التقرير بالصور: صفحة مستقلة لكل مقاول =====
+    // ===== التقرير الشامل بالصور: صفحة لكل مقاول (مشاريعه + اختباراته) =====
+    const groups = groupByContractor(list);
+    // مقاولون لهم اختبارات فقط بلا مشاريع ضمن النطاق
+    const gNames = {};
+    groups.forEach((g) => { gNames[g.name] = true; });
+    tList.forEach((t) => {
+      const n = String(t.contractorName || "").trim() || "بدون مقاول";
+      if (!gNames[n]) { gNames[n] = true; groups.push({ name: n, items: [] }); }
+    });
+
+    const USABLE = 890; // الارتفاع المتاح تقريبياً لمحتوى الصفحة
     groups.forEach((g) => {
-      const parts = Math.max(1, Math.ceil(g.items.length / PER_PAGE));
-      for (let part = 0; part < parts; part++) {
-        page++;
-        const slice = g.items.slice(part * PER_PAGE, (part + 1) * PER_PAGE);
-        // توزيع مشاريع المقاول على الجهات
-        const cc = {};
-        g.items.forEach((x) => { cc[x.category] = (cc[x.category] || 0) + 1; });
-        const catLine = Object.keys(CATS)
-          .filter((k) => cc[k])
-          .map((k) => CATS[k].short + " " + cc[k])
-          .join("، ");
-        html +=
-          '<div class="report-page">' +
-            rpHeader(title, page, totalPages) +
-            '<div class="rp-body">' +
-              '<div class="rp-sec-title">المقاول: ' + esc(g.name) + " — مشاريع: " + g.items.length +
-                (parts > 1 ? " (جزء " + (part + 1) + " من " + parts + ")" : "") + "</div>" +
-              (catLine
-                ? '<div style="font-size:11.5px;color:#8B6F47;margin:-2px 0 10px">التوزيع: ' + catLine + "</div>"
-                : "") +
-              slice
-                .map((p, i) => rpContractorEntry(p, part * PER_PAGE + i + 1, g.items.length))
-                .join("") +
-            "</div>" +
-            rpFooter(page, totalPages) +
-          "</div>";
+      const gTests = tList.filter((t) => (String(t.contractorName || "").trim() || "بدون مقاول") === g.name);
+      const gImgs = g.items.reduce((s, p) => s + (p.images ? p.images.length : 0), 0);
+      const passN = gTests.filter((t) => t.result === "ناجح").length;
+      const failN = gTests.filter((t) => t.result === "راسب").length;
+      const summaryLine =
+        '<div style="font-size:11.5px;color:#8B6F47;margin:-2px 0 10px">الصور: ' + gImgs +
+        " — الاختبارات: ناجحة " + passN + " / راسبة " + failN +
+        (gTests.length ? " — الإجمالي " + gTests.length : "") + "</div>";
+
+      // صفحات مشاريع المقاول (تعبئة متوازنة حسب عدد صور كل مشروع)
+      if (g.items.length) {
+        const entries = g.items.map((p, i) => ({ p: p, num: i + 1 }));
+        let chunk = [], chunkH = 0, chunkFirst = false;
+        const flushChunk = () => {
+          if (!chunk.length) return;
+          bodies.push(
+            '<div class="rp-sec-title">المقاول: ' + esc(g.name) + " — مشاريع: " + g.items.length + "</div>" +
+            (chunkFirst ? summaryLine : "") +
+            chunk.map((c) => rpContractorEntry(c.p, c.num, g.items.length)).join("")
+          );
+          chunk = [];
+          chunkH = 0;
+          chunkFirst = false;
+        };
+        entries.forEach((e) => {
+          const h = estimateEntryHeight(e.p);
+          if (chunkH + h > USABLE && chunk.length) flushChunk();
+          if (!chunk.length) chunkFirst = true;
+          chunk.push(e);
+          chunkH += h;
+        });
+        flushChunk();
+      }
+
+      // صفحة (أو صفحات) اختبارات المقاول
+      const PER_T = 16;
+      for (let ti = 0; ti < gTests.length; ti += PER_T) {
+        const slice = gTests.slice(ti, ti + PER_T);
+        const rows = slice.map((t, i) => {
+          const resColor = t.result === "راسب" ? "#7B2D26" : "#2C6B50";
+          return (
+            "<tr>" +
+              "<td>" + (ti + i + 1) + "</td>" +
+              "<td>" + esc(t.testName) + "</td>" +
+              "<td>" + (t.testDate ? esc(t.testDate) : "—") + "</td>" +
+              '<td style="color:' + resColor + ';font-weight:700">' + esc(t.result || "—") + "</td>" +
+              "<td>" + (esc(t.notes) || "—") + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+        bodies.push(
+          '<div class="rp-sec-title">اختبارات المقاول: ' + esc(g.name) + "</div>" +
+          '<div style="font-size:11.5px;color:#8B6F47;margin:-2px 0 10px">النتيجة الإجمالية: ناجحة ' + passN + " — راسبة " + failN + " — الإجمالي " + gTests.length + "</div>" +
+          '<table class="rp-table">' +
+            "<thead><tr><th>م</th><th>الاختبار</th><th>التاريخ</th><th>النتيجة</th><th>الملاحظات</th></tr></thead>" +
+            "<tbody>" + rows + "</tbody>" +
+          "</table>"
+        );
       }
     });
   }
+
+  const promises = [];
+  const totalPages = bodies.length + 1;
+  let html = rpCover(title, subtitle, author, list, withImages);
+  // شريط تنبيه يظهر على الشاشة فقط ويخفى تلقائياً عند الطباعة
+  html +=
+    '<div class="rp-notice" style="background:#F4ECD8;border:1.5px dashed #C9A961;border-radius:10px;' +
+    'padding:10px 14px;margin:14px 0;color:#8B6F47;font-size:13px;text-align:center">' +
+    "أزرار «تعديل» و«حذف» تعمل من داخل المعاينة — ولا تظهر في النسخة المطبوعة (PDF) ولا في ملف Word" +
+    "</div>";
+  bodies.forEach((b, i) => {
+    const page = i + 2;
+    html +=
+      '<div class="report-page">' +
+        rpHeader(title, page, totalPages) +
+        '<div class="rp-body">' + b + "</div>" +
+        rpFooter(page, totalPages) +
+      "</div>";
+  });
 
   const holder = $("report-preview");
   holder.innerHTML = html;
@@ -1161,7 +1406,8 @@ function resolveImageForReport(imgEl) {
       imgEl.src = objUrl;
     })
     .catch(() => {
-      imgEl.closest(".rp-photo").innerHTML = '<div class="no-img">تعذر تحميل الصورة</div>';
+      const box = imgEl.closest(".rp-imgframe, .rp-photo");
+      if (box) box.innerHTML = '<div class="no-img">تعذر تحميل الصورة</div>';
     });
 }
 
@@ -1183,7 +1429,7 @@ function toDataUrl(url) {
 async function refreshReportIfOpen() {
   const holder = $("report-preview");
   if (!holder || holder.classList.contains("hidden")) return;
-  if (!reportList().length) {
+  if (!reportList().length && !reportTests().length) {
     holder.innerHTML = "";
     holder.classList.add("hidden");
     return;
@@ -1193,7 +1439,7 @@ async function refreshReportIfOpen() {
 
 // معاينة التقرير
 async function previewReport() {
-  if (!reportList().length) { toast("لا توجد مشاريع ضمن النطاق المحدد", true); return; }
+  if (!reportList().length && !reportTests().length) { toast("لا توجد مشاريع أو اختبارات ضمن النطاق المحدد", true); return; }
   syncBusy(true);
   try {
     await Promise.all(buildReport());
@@ -1207,7 +1453,7 @@ async function previewReport() {
 
 // طباعة / حفظ PDF
 async function printReport() {
-  if (!reportList().length) { toast("لا توجد مشاريع ضمن النطاق المحدد", true); return; }
+  if (!reportList().length && !reportTests().length) { toast("لا توجد مشاريع أو اختبارات ضمن النطاق المحدد", true); return; }
   syncBusy(true);
   try {
     const promises = buildReport();
@@ -1220,10 +1466,10 @@ async function printReport() {
   }
 }
 
-// تنزيل Word
+// تنزيل Word — غلاف + جدول تفصيلي أو قسم شامل لكل مقاول (صوره واختباراته)
 async function exportWord() {
   const list = reportList();
-  if (!list.length) { toast("لا توجد مشاريع ضمن النطاق المحدد", true); return; }
+  if (!list.length && !reportTests().length) { toast("لا توجد مشاريع أو اختبارات ضمن النطاق المحدد", true); return; }
   syncBusy(true);
   const title = $("report-title").value.trim() || "تقرير مشاريع أمانة الأحساء";
   const subtitle = $("report-subtitle").value.trim();
@@ -1232,9 +1478,14 @@ async function exportWord() {
   try {
     toast("جارٍ تجهيز ملف Word...");
     const NAVY = "#1B2A4E", GOLD = "#C9A961", EARTH = "#8B6F47", PALE = "#F4ECD8", CREAM = "#FAF5E9";
-    const counts = { electricity_company: 0, water_company: 0, telecom_company: 0, other: 0 };
-    list.forEach((p) => { if (counts[p.category] !== undefined) counts[p.category]++; });
-
+    const tList = reportTests();
+    const passN = tList.filter((t) => t.result === "ناجح").length;
+    const failN = tList.filter((t) => t.result === "راسب").length;
+    const totalImgs = list.reduce((s, p) => s + (p.images ? p.images.length : 0), 0);
+    const from = $("report-from").value;
+    const to = $("report-to").value;
+    const periodText = (from || to) ? "من " + (from || "البداية") + " إلى " + (to || "اليوم") : "كل التواريخ";
+    const groupsAll = groupByContractor(list);
     const total = list.length || 1;
     const pctOf = (n) => Math.round((n / total) * 100);
 
@@ -1250,25 +1501,26 @@ async function exportWord() {
       '<div style="text-align:center;color:' + EARTH + ';font-size:14px">' + esc(subtitle) + "</div>" +
       '<div style="width:70%;margin:24px auto;background:' + PALE + ';border:1.5px solid ' + GOLD + ';border-radius:10px;padding:14px 18px;font-size:13px">' +
         '<div style="display:flex;justify-content:space-between"><b>تاريخ التقرير:</b><span>' + todayAr() + "</span></div>" +
+        '<div style="display:flex;justify-content:space-between"><b>الفترة:</b><span>' + esc(periodText) + "</span></div>" +
         '<div style="display:flex;justify-content:space-between"><b>أعده:</b><span>' + esc(author || "—") + "</span></div>" +
         '<div style="display:flex;justify-content:space-between"><b>إجمالي المشاريع:</b><span>' + list.length + "</span></div>" +
-        '<div style="display:flex;justify-content:space-between"><b>كهرباء:</b><span>' + counts.electricity_company + " (" + pctOf(counts.electricity_company) + "%)</span></div>" +
-        '<div style="display:flex;justify-content:space-between"><b>مياه:</b><span>' + counts.water_company + " (" + pctOf(counts.water_company) + "%)</span></div>" +
-        '<div style="display:flex;justify-content:space-between"><b>اتصالات:</b><span>' + counts.telecom_company + " (" + pctOf(counts.telecom_company) + "%)</span></div>" +
-        '<div style="display:flex;justify-content:space-between"><b>أخرى:</b><span>' + counts.other + " (" + pctOf(counts.other) + "%)</span></div>" +
+        '<div style="display:flex;justify-content:space-between"><b>عدد المقاولين:</b><span>' + groupsAll.length + "</span></div>" +
+        '<div style="display:flex;justify-content:space-between"><b>إجمالي الصور:</b><span>' + totalImgs + "</span></div>" +
+        '<div style="display:flex;justify-content:space-between"><b>الاختبارات:</b><span>ناجحة ' + passN + " — راسبة " + failN + "</span></div>" +
       "</div>";
 
-    // أشرطة الإحصائيات (جدول ملون يعمل داخل Word)
-    const statRows = [
-      ["كهرباء", counts.electricity_company],
-      ["مياه", counts.water_company],
-      ["اتصالات", counts.telecom_company],
-      ["أخرى", counts.other],
-    ].map((r) => {
+    // أشرطة الإحصائيات: توزيع المشاريع على المقاولين (أعلى 6)
+    const cCounts = {};
+    list.forEach((p) => {
+      const n = String(p.contractorName || "").trim() || "بدون مقاول";
+      cCounts[n] = (cCounts[n] || 0) + 1;
+    });
+    const tops = Object.keys(cCounts).map((k) => [k, cCounts[k]]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const statRows = tops.map((r) => {
       const p = Math.max(2, pctOf(r[1]));
       return (
         "<tr>" +
-          '<td style="width:80px;padding:3px 6px;font-size:12px"><b>' + r[0] + "</b></td>" +
+          '<td style="width:130px;padding:3px 6px;font-size:12px"><b>' + esc(r[0]) + "</b></td>" +
           '<td style="padding:2px">' +
             '<table style="width:100%;border-collapse:collapse"><tr>' +
               '<td style="width:' + p + '%;background:' + GOLD + ';font-size:6px">&nbsp;</td>' +
@@ -1283,12 +1535,10 @@ async function exportWord() {
 
     if (!withImages) {
       const rows = list.map((p, i) => {
-        const c = CATS[p.category] || CATS.other;
         return (
           "<tr>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (i + 1) + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + esc(p.projectName) + "</td>" +
-            '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + c.label + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.contractorName) || "—") + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.location) || "—") + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.projectDate) || "—") + "</td>" +
@@ -1302,7 +1552,6 @@ async function exportWord() {
           '<thead><tr style="background:' + NAVY + ';color:' + CREAM + '">' +
             "<th style=\"padding:7px;border:1px solid " + NAVY + '">م</th>' +
             "<th style=\"padding:7px;border:1px solid " + NAVY + '">اسم المشروع</th>' +
-            "<th style=\"padding:7px;border:1px solid " + NAVY + '">الجهة المالكة</th>' +
             "<th style=\"padding:7px;border:1px solid " + NAVY + '">المقاول</th>' +
             "<th style=\"padding:7px;border:1px solid " + NAVY + '">الموقع</th>' +
             "<th style=\"padding:7px;border:1px solid " + NAVY + '">التاريخ</th>' +
@@ -1311,30 +1560,40 @@ async function exportWord() {
           "<tbody>" + rows + "</tbody>" +
         "</table>";
     } else {
-      // ===== وضع الصور: قسم مستقل لكل مقاول (صفحة جديدة لكل مقاول) =====
-      const groups = groupByContractor(list);
-      for (let gi = 0; gi < groups.length; gi++) {
-        const g = groups[gi];
+      // ===== وضع الصور الشامل: قسم مستقل لكل مقاول (صوره واختباراته) =====
+      for (let gi = 0; gi < groupsAll.length; gi++) {
+        const g = groupsAll[gi];
+        const gTests = tList.filter((t) => (String(t.contractorName || "").trim() || "بدون مقاول") === g.name);
+        const passG = gTests.filter((t) => t.result === "ناجح").length;
+        const failG = gTests.filter((t) => t.result === "راسب").length;
         body +=
           '<div style="page-break-before:always">' +
-            '<div style="color:' + NAVY + ';font-size:18px;font-weight:bold;border-bottom:2px solid ' + GOLD + ';padding-bottom:6px;margin:6px 0 12px">' +
+            '<div style="color:' + NAVY + ';font-size:18px;font-weight:bold;border-bottom:2px solid ' + GOLD + ';padding-bottom:6px;margin:6px 0 4px">' +
               "المقاول: " + esc(g.name) + " — عدد المشاريع: " + g.items.length +
-            "</div>";
+            "</div>" +
+            '<div style="color:' + EARTH + ';font-size:12px;margin-bottom:12px">الاختبارات: ناجحة ' + passG + " — راسبة " + failG +
+              (gTests.length ? " — الإجمالي " + gTests.length : "") + "</div>";
         for (let j = 0; j < g.items.length; j++) {
           const p = g.items[j];
-          const c = CATS[p.category] || CATS.other;
-          let imgHtml =
-            '<div style="text-align:center;color:' + EARTH + ';background:' + PALE + ';padding:24px;border:1px solid ' + GOLD + ';font-size:12px">لا توجد صورة لهذا المشروع</div>';
-          const dataUrl = p.imageUrl ? await toDataUrl(p.imageUrl) : null;
-          if (dataUrl) {
-            imgHtml =
-              '<div style="text-align:center"><img src="' + dataUrl +
-              '" style="max-width:330px;max-height:250px;border:2px solid ' + GOLD + ';border-radius:8px;padding:4px;background:' + CREAM + '"></div>';
+          const imgs = p.images || [];
+          let imgsHtml = "";
+          if (imgs.length) {
+            for (let k = 0; k < imgs.length; k++) {
+              const dataUrl = await toDataUrl(imgs[k].url);
+              if (!dataUrl) continue;
+              imgsHtml +=
+                '<div style="text-align:center;margin-bottom:8px">' +
+                  '<img src="' + dataUrl + '" style="max-width:300px;max-height:210px;border:2px solid ' + GOLD + ';border-radius:8px;padding:4px;background:' + CREAM + '">' +
+                  '<div style="font-size:11px;color:' + EARTH + '">التصنيف: ' + (imgs[k].label ? esc(imgs[k].label) : "بدون تصنيف") + "</div>" +
+                "</div>";
+            }
+          }
+          if (!imgsHtml) {
+            imgsHtml = '<div style="text-align:center;color:' + EARTH + ';background:' + PALE + ';padding:24px;border:1px solid ' + GOLD + ';font-size:12px">لا توجد صورة لهذا المشروع</div>';
           }
           const info = [
             ["اسم المشروع", p.projectName || "—"],
-            ["اسم الملف", p.fileName || "—"],
-            ["الجهة المالكة", c.label],
+            ["اسم الملف", imgs.length && imgs[0].fileName ? imgs[0].fileName : "—"],
             ["الموقع", p.location || "—"],
             ["التاريخ", p.projectDate || "—"],
             ["أدخله", p.enteredBy || "—"],
@@ -1350,17 +1609,43 @@ async function exportWord() {
               '<tr style="background:' + NAVY + ';color:' + CREAM + '">' +
                 '<td colspan="2" style="padding:6px 10px;font-size:13.5px;font-weight:bold">' +
                   "مشروع " + (j + 1) + " من " + g.items.length + " — " + esc(p.projectName) +
-                  ' <span style="color:' + GOLD + '">(' + c.short + ")</span>" +
                 "</td>" +
               "</tr>" +
               "<tr>" +
                 '<td style="width:42%;vertical-align:top;padding:10px;text-align:center;background:' + PALE + ';border:1px solid ' + GOLD + '">' +
-                  imgHtml +
+                  imgsHtml +
                 "</td>" +
                 '<td style="vertical-align:top;padding:10px;border:1px solid ' + GOLD + ';font-size:12.5px">' +
                   info +
                 "</td>" +
               "</tr>" +
+            "</table>";
+        }
+        // جدول اختبارات المقاول داخل القسم
+        if (gTests.length) {
+          const rows = gTests.map((t, i) => {
+            const resColor = t.result === "راسب" ? "#7B2D26" : "#2C6B50";
+            return (
+              "<tr>" +
+                '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (i + 1) + "</td>" +
+                '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + esc(t.testName) + "</td>" +
+                '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (t.testDate ? esc(t.testDate) : "—") + "</td>" +
+                '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px;color:' + resColor + ';font-weight:bold">' + esc(t.result || "—") + "</td>" +
+                '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(t.notes) || "—") + "</td>" +
+              "</tr>"
+            );
+          }).join("");
+          body +=
+            '<div style="color:' + NAVY + ';font-size:16px;font-weight:bold;border-bottom:2px solid ' + GOLD + ';padding-bottom:6px;margin:22px 0 10px">اختبارات المقاول: ' + esc(g.name) + "</div>" +
+            '<table style="width:100%;border-collapse:collapse;font-size:12px">' +
+              '<thead><tr style="background:' + NAVY + ';color:' + CREAM + '">' +
+                "<th style=\"padding:7px;border:1px solid " + NAVY + '">م</th>' +
+                "<th style=\"padding:7px;border:1px solid " + NAVY + '">الاختبار</th>' +
+                "<th style=\"padding:7px;border:1px solid " + NAVY + '">التاريخ</th>' +
+                "<th style=\"padding:7px;border:1px solid " + NAVY + '">النتيجة</th>' +
+                "<th style=\"padding:7px;border:1px solid " + NAVY + '">الملاحظات</th>' +
+              "</tr></thead>" +
+              "<tbody>" + rows + "</tbody>" +
             "</table>";
         }
         body += "</div>";
@@ -1395,6 +1680,140 @@ async function exportWord() {
   }
 }
 
+// ========================= 7-ب) تبويب الاختبارات =========================
+
+// اسم المقاول المحدد في تبويب الاختبارات
+function selectedTestContractor() {
+  return String($("tests-contractor").value || "").trim();
+}
+
+function renderTests() {
+  const name = selectedTestContractor();
+  const list = name ? tests.filter((t) => String(t.contractorName || "").trim() === name) : [];
+  const passN = list.filter((t) => t.result === "ناجح").length;
+  const failN = list.filter((t) => t.result === "راسب").length;
+  $("tests-total").textContent = list.length;
+  $("tests-pass").textContent = passN;
+  $("tests-fail").textContent = failN;
+  const wrap = $("tests-table-wrap");
+  if (!name) {
+    wrap.innerHTML = '<div class="empty">اكتب أو اختر اسم المقاول أعلاه لعرض اختباراته وإضافتها — الأسماء المقترحة تأتي تلقائياً من مشاريعك</div>';
+    return;
+  }
+  if (!list.length) {
+    wrap.innerHTML = '<div class="empty">لا توجد اختبارات مسجلة للمقاول «' + esc(name) + "» — أضف أول اختبار من النموذج أعلاه</div>";
+    return;
+  }
+  const rows = list.map((t, i) => {
+    const resCls = t.result === "راسب" ? "res-fail" : "res-pass";
+    return "<tr>" +
+      "<td>" + (i + 1) + "</td>" +
+      "<td>" + esc(t.testName) + "</td>" +
+      "<td>" + (t.testDate ? esc(t.testDate) : "—") + "</td>" +
+      '<td><span class="badge ' + resCls + '">' + esc(t.result || "—") + "</span></td>" +
+      "<td>" + (esc(t.notes) || "—") + "</td>" +
+      "<td>" + (esc(t.enteredBy) || "—") + "</td>" +
+      '<td><button class="icon-btn danger" data-act="del-test" data-id="' + t.id + '">حذف</button></td>' +
+      "</tr>";
+  }).join("");
+  wrap.innerHTML =
+    '<table class="tests-table">' +
+      "<thead><tr><th>م</th><th>الاختبار</th><th>التاريخ</th><th>النتيجة</th><th>الملاحظات</th><th>أدخله</th><th></th></tr></thead>" +
+      "<tbody>" + rows + "</tbody>" +
+    "</table>";
+}
+
+// إضافة اختبار جديد للمقاول المحدد
+async function addTest(ev) {
+  ev.preventDefault();
+  const errBox = $("tests-error");
+  errBox.classList.add("hidden");
+  const contractor = selectedTestContractor();
+  const testName = $("t-name").value.trim();
+  const result = $("t-result").value;
+  if (!contractor) {
+    errBox.textContent = "اكتب أو اختر اسم المقاول أولاً (أعلى الصفحة)";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  if (!testName) {
+    errBox.textContent = "اكتب اسم الاختبار";
+    errBox.classList.remove("hidden");
+    return;
+  }
+  const btn = $("t-save");
+  btn.disabled = true;
+  btn.textContent = "جارٍ الحفظ...";
+  try {
+    const data = {
+      contractorName: contractor,
+      testName: testName,
+      result: result,
+      enteredBy: (currentUser && (currentUser.name || currentUser.email)) || "",
+    };
+    const d = $("t-date").value;
+    if (d) data.testDate = d;
+    const notes = $("t-notes").value.trim();
+    if (notes) data.notes = notes;
+    await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents",
+      { method: "POST", body: { documentId: uid(), data: data } });
+    $("t-name").value = "";
+    $("t-notes").value = "";
+    $("t-date").value = "";
+    toast("تمت إضافة الاختبار للمقاول «" + contractor + "»");
+    await refreshData(true);
+  } catch (e) {
+    if (e.code === "user_session_not_found") { showLoginAgain(); return; }
+    errBox.textContent = e.message;
+    errBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "+ إضافة الاختبار";
+  }
+}
+
+// حذف اختبار
+function deleteTest(id) {
+  const t = tests.find((x) => x.id === id);
+  if (!t) return;
+  askConfirm('هل تريد حذف الاختبار "' + t.testName + '" للمقاول ' + t.contractorName + "؟", async () => {
+    try {
+      await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents/" + id,
+        { method: "DELETE" });
+      toast("تم حذف الاختبار");
+      await refreshData(true);
+    } catch (e) {
+      if (e.code === "user_session_not_found") { showLoginAgain(); return; }
+      toast(e.message, true);
+    }
+  });
+}
+
+// تقرير شامل لمقاول واحد: يضبط نطاق التقرير على اسمه وينتقل للتقارير ويطبع
+function printContractorReport() {
+  const name = selectedTestContractor();
+  if (!name) { toast("اكتب أو اختر اسم المقاول أولاً", true); return; }
+  const sel = $("report-contractor");
+  let exists = false;
+  Array.prototype.forEach.call(sel.options, (o) => { if (o.value === name) exists = true; });
+  if (!exists) {
+    const o = document.createElement("option");
+    o.value = name;
+    o.textContent = name;
+    sel.appendChild(o);
+  }
+  sel.value = name;
+  $("report-images").checked = true;
+  // انتقل إلى تبويب التقارير ثم اطبع
+  document.querySelectorAll("#tabs .tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.view === "reports");
+  });
+  ["dashboard", "projects", "tests", "reports"].forEach((n) => {
+    $("view-" + n).classList.toggle("hidden", n !== "reports");
+  });
+  printReport();
+}
+
 // ========================= 8) ربط الأحداث والتشغيل =========================
 
 function bindEvents() {
@@ -1415,15 +1834,14 @@ function bindEvents() {
       document.querySelectorAll("#tabs .tab").forEach((t) => t.classList.remove("active"));
       tab.classList.add("active");
       const v = tab.dataset.view;
-      ["dashboard", "projects", "reports"].forEach((name) => {
+      ["dashboard", "projects", "tests", "reports"].forEach((name) => {
         $("view-" + name).classList.toggle("hidden", name !== v);
       });
     });
   });
 
-  // المشاريع: بحث وتصفية وإضافة
+  // المشاريع: بحث وإضافة
   $("search-input").addEventListener("input", renderProjects);
-  $("filter-select").addEventListener("change", renderProjects);
   $("btn-add").addEventListener("click", () => openModal("add", null));
 
   // أزرار البطاقات (تعديل / حذف)
@@ -1453,15 +1871,33 @@ function bindEvents() {
   // نافذة المشروع
   $("project-form").addEventListener("submit", saveProject);
   $("f-cancel").addEventListener("click", closeModal);
-  $("f-file").addEventListener("change", () => {
-    const f = $("f-file").files[0];
-    const prev = $("f-preview");
-    if (f) {
-      prev.src = URL.createObjectURL(f);
-      prev.classList.remove("hidden");
-    } else {
-      prev.classList.add("hidden");
+  // أزرار رفع الصور: المعرض والتصوير المباشر بالكاميرا
+  $("f-pick-btn").addEventListener("click", () => $("f-file").click());
+  $("f-camera-btn").addEventListener("click", () => $("f-camera").click());
+  $("f-file").addEventListener("change", (e) => { addPickedFiles(e.target.files); e.target.value = ""; });
+  $("f-camera").addEventListener("change", (e) => { addPickedFiles(e.target.files); e.target.value = ""; });
+  // خانة تصنيف كل صورة + زر إزالة الصورة (تفويض أحداث على حاوية القائمة)
+  $("f-images-list").addEventListener("input", (e) => {
+    if (!e.target.classList.contains("img-label")) return;
+    const kind = e.target.dataset.kind;
+    const idx = parseInt(e.target.dataset.idx, 10);
+    if (kind === "existing" && editImages[idx]) editImages[idx].label = e.target.value;
+    if (kind === "new" && newFiles[idx]) newFiles[idx].label = e.target.value;
+  });
+  $("f-images-list").addEventListener("click", (e) => {
+    const btn = e.target.closest(".img-remove");
+    if (!btn) return;
+    const kind = btn.dataset.kind;
+    const idx = parseInt(btn.dataset.idx, 10);
+    if (kind === "existing" && editImages[idx]) {
+      removedImages.push(editImages[idx]);
+      editImages.splice(idx, 1);
     }
+    if (kind === "new" && newFiles[idx]) {
+      try { URL.revokeObjectURL(newFiles[idx].preview); } catch (ignore) {}
+      newFiles.splice(idx, 1);
+    }
+    renderImagesQueue();
   });
 
   // تأكيد الحذف
@@ -1478,12 +1914,27 @@ function bindEvents() {
   $("btn-report-preview").addEventListener("click", previewReport);
   $("btn-report-print").addEventListener("click", printReport);
   $("btn-report-word").addEventListener("click", exportWord);
+  $("report-contractor").addEventListener("change", () => refreshReportIfOpen());
+  $("report-from").addEventListener("change", () => refreshReportIfOpen());
+  $("report-to").addEventListener("change", () => refreshReportIfOpen());
+
+  // الاختبارات
+  $("test-form").addEventListener("submit", addTest);
+  $("tests-contractor").addEventListener("input", renderTests);
+  $("tests-contractor").addEventListener("change", renderTests);
+  $("btn-contractor-report").addEventListener("click", printContractorReport);
+  $("tests-table-wrap").addEventListener("click", (ev) => {
+    const btn = ev.target.closest('button[data-act="del-test"]');
+    if (!btn) return;
+    deleteTest(btn.dataset.id);
+  });
 
   // مزامنة تلقائية كل 30 ثانية (إذا كان المستخدم في الصفحة ولا توجد نوافذ مفتوحة)
   setInterval(() => {
     const open =
       !$("modal-overlay").classList.contains("hidden") ||
-      !$("confirm-overlay").classList.contains("hidden");
+      !$("confirm-overlay").classList.contains("hidden") ||
+      !$("pass-overlay").classList.contains("hidden");
     if (currentUser && !document.hidden && !open) refreshData(true);
   }, 30000);
 
