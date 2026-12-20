@@ -136,10 +136,10 @@
             <فئة span="stat-label">اختبارات ناجحة</span>
           </قسم>
           <فئة DIV="بطاقة الإحصائي-stat-fail">
-            <span class="stat-num" id="tests-fail">0</span>
-            <span class="stat-label">اختبارات راسبة</span>
-          </div>
-        </div>
+            <فئة span="stat-num" id="tests-fail">0</span>
+            <فئة span="stat-label">اختبارات راسبة</span>
+          </قسم>
+        </قسم>
         <معرف النموذج = "نموذج الاختبار">
           <فئة div = "شبكة نموذج الاختبار">
             <نوع الإدخال="text" id="t-name" نائب="اسم الاختبار *" مطلوب>
@@ -185,37 +185,37 @@
             تقرير بالصور (صفحة مستقلة لكل مشروع)
           </الملصق>
           <فئة div = "report-actions">
-            <button id="btn-report-preview" class="btn-ghost">معاينة</button>
-            <button id="btn-report-print" class="btn-primary">طباعة / حفظ PDF</button>
-            <button id="btn-report-word" class="btn-gold">تنزيل Word</button>
-          </div>
-        </div>
-        <div id="report-preview" class="report-pages hidden"></div>
-      </section>
+            <معرف الزر = "btn-report-preview" class = "btn-ghost">معاينة</button>
+            < زر id="btn-report-print" class="btn-primary">طباعة / حفظ PDF</button>
+            < زر id="btn-report-word" class="btn-gold">تنزيل Word</button>
+          </قسم>
+        </قسم>
+        <معرف DIV="report-preview" class="report-pages hidden"></div>
+      </قسم>
 
-    </main>
-  </div>
+    </رئيسي>
+  </قسم>
 
   <!-- ================= نافذة إضافة / تعديل مشروع ================= -->
-  <div id="modal-overlay" class="overlay hidden">
-    <div class="modal">
-      <h3 id="modal-title">إضافة مشروع</h3>
+  <معرف div = فئة "التراكب المودالي" = "التراكب المخفي">
+    <فئة div = "modal">
+      < h3 id="modal-title">إضافة مشروع</h3>
       <form id="project-form">
         <label>صور المشروع (حتى 5 صور)</label>
-        <div class="upload-row">
-          <button type="button" id="f-pick-btn" class="btn-ghost">اختيار من المعرض</button>
-          <button type="button" id="f-camera-btn" class="btn-ghost">تصوير مباشر بالكاميرا</button>
-        </div>
-        <input type="file" id="f-file" accept="image/*" multiple class="visually-hidden">
-        <input type="file" id="f-camera" accept="image/*" capture="environment" class="visually-hidden">
+        <فئة div="رفع-صف">
+          <نوع الزر="button" id="f-pick-btn" class="btn-ghost">اختيار من المعرض</button>
+          <نوع الزر="button" id="f-camera-btn" class="btn-ghost">تصوير مباشر بالكاميرا</button>
+        </قسم>
+        <نوع الإدخال="ملف" معرف="f-file" accept="image/*" عدة فئات="مخفي بصريا">
+        <نوع الإدخال="ملف" معرف="f-camera" accept="image/*" capture="البيئة" class="مخفي بصريا">
         <p class="upload-hint">بعد الاختيار أو التصوير تظهر الصور أدناه — اكتب تصنيفاً لكل صورة (اختياري)</p>
-        <div id="f-images-list"></div>
+        <معرف DIV="F-images-list"></div>
         <label for="f-projectName">اسم المشروع *</label>
-        <input type="text" id="f-projectName" required>
+        <نوع الإدخال = "text" id = "f-projectName" مطلوب>
         <label for="f-contractor">المقاول</label>
-        <input type="text" id="f-contractor">
+        <نوع الإدخال="text" id="f-contractor">
         <label for="f-location">الموقع</label>
-        <input type="text" id="f-location">
+        <نوع الإدخال="text" id="f-location">
         <label for="f-date">تاريخ المشروع</label>
         <نوع الإدخال="تاريخ" معرف="تاريخ F">
         <label for="f-notes">الملاحظات</label>
