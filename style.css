@@ -4,96 +4,96 @@
    ============================================================ */
 
 :root {
-  --navy: #1B2A4E;
-  --navy-dark: #12233F;
-  --navy-light: #2A3C66;
-  --gold: #C9A961;
-  --gold-light: #E7D9B4;
-  --earth: #8B6F47;
-  --earth-dark: #5C4A30;
-  --earth-pale: #F4ECD8;
-  --cream: #FAF5E9;
-  --burgundy: #7B2D26;
-  --muted: #6B7280;
-  --white: #FFFFFF;
+  --البحرية: #1B2A4E؛
+  --داكن-كالفي: #12233F;
+  --البحرية-الخفيفة: #2A3C66؛
+  --ذهبي: #C9A961;
+  --ضوء ذهبي: #E7D9B4;
+  --الأرض: #8B6F47؛
+  --مظلمة الأرض: #5C4A30;
+  --شاحب الأرض: #F4ECD8؛
+  --الكريم: #FAF5E9;
+  --البورغندي: #7B2D26؛
+  --مكتوم: #6B7280;
+  --أبيض: #FFFFFF;
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* { الهامش: 0; الحشوة: 0; حجم الصناديق: صندوق-حدود؛ }
 
-html { scroll-behavior: smooth; }
+html { سلوك التمرير: سلس; }
 
-body {
-  font-family: 'Noto Naskh Arabic', serif;
-  background: var(--cream);
-  color: var(--navy-dark);
-  min-height: 100vh;
-  line-height: 1.7;
+الجسم {
+  عائلة الخط: 'نوتو نسخ العربية'، سيريف؛
+  الخلفية: VAR(--كريم);
+  اللون: VAR(--كحلي داكن);
+  الحد الأدنى للارتفاع: 100 فولت ساعة;
+  ارتفاع الخط: 1.7;
 }
 
-h1, h2, h3, h4, label, button, input, select, textarea, strong {
-  font-family: 'Noto Sans Arabic', sans-serif;
+H1، H2، H3، H4، تسمية، زر، إدخال، اختيار، مساحة نصية، قوي {
+  عائلة الخط: 'نوتو بدون عربية'، سان-سيريف؛
 }
 
-img { max-width: 100%; }
+IMG { أقصى عرض: 100%; }
 
 .hidden { display: none !important; }
 
 /* شعار الأمانة في كل مكان */
 .logo-img {
-  width: 54px;
-  height: 54px;
-  object-fit: contain;
-  background: var(--white);
-  border-radius: 10px;
-  padding: 4px;
-  border: 2px solid var(--gold);
+  العرض: 54 بكسل;
+  الارتفاع: 54 بكسل;
+  ملاءمة الكائن: احتواء;
+  الخلفية: VAR(--أبيض);
+  نصف قطر الحدود: 10 بكسل;
+  الحشو: 4 بكسل;
+  الحواف: 2px متغير صلب (--ذهبي);
 }
 
 /* ============================================================
    الأزرار
    ============================================================ */
-button { cursor: pointer; font-size: 14px; border-radius: 8px; transition: all .18s ease; }
+زر { المؤشر: المؤشر; حجم الخط: 14 بكسل؛ نصف قطر الحدود: 8 بكسل; الانتقال: الكل . سهولة 18 ثانية؛ }
 
 .btn-primary {
-  background: var(--navy);
-  color: var(--cream);
-  border: none;
-  border-bottom: 3px solid var(--gold);
-  padding: 10px 22px;
-  font-weight: 700;
+  الخلفية: VAR(--Navy);
+  اللون: VAR(--كريم);
+  الحدود: لا شيء؛
+  الإطار السفلي: 3px صلب var(--ذهبي);
+  الحشوة: 10 بكسل في 22 بكسل;
+  وزن الخط: 700;
 }
-.btn-primary:hover { background: var(--navy-light); }
+.btn-primary:hover { خلفية: var(--navy-light); }
 
 .btn-gold {
-  background: var(--gold);
-  color: var(--navy-dark);
-  border: none;
-  padding: 10px 22px;
-  font-weight: 700;
+  الخلفية: VAR(--ذهبي);
+  اللون: VAR(--كحلي داكن);
+  الحدود: لا شيء؛
+  الحشوة: 10 بكسل في 22 بكسل;
+  وزن الخط: 700;
 }
-.btn-gold:hover { background: var(--gold-light); }
+.btn-gold:hover { خلفية: var(--gold-light); }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--navy);
-  border: 1.5px solid var(--earth);
-  padding: 8px 18px;
-  font-weight: 700;
+  الخلفية: شفافة؛
+  اللون: VAR(--كحلي);
+  الإطار: 1.5 بكسل من نوع صلب (--أرض);
+  الحشوة: 8 بكسل 18 بكسل;
+  وزن الخط: 700;
 }
-.btn-ghost:hover { border-color: var(--gold); background: var(--earth-pale); }
+.btn-ghost:hover { لون الحدود: var(--ذهبي); الخلفية: VAR(--earth-pale); }
 
 .btn-danger {
-  background: var(--burgundy);
-  color: var(--white);
-  border: none;
-  padding: 8px 18px;
-  font-weight: 700;
+  الخلفية: VAR(--بورغندي);
+  اللون: VAR(--أبيض);
+  الحدود: لا شيء؛
+  الحشوة: 8 بكسل 18 بكسل;
+  وزن الخط: 700;
 }
-.btn-danger:hover { filter: brightness(1.12); }
+.btn-danger:hover { الفلتر: السطوع (1.12)); }
 
-.btn-block { width: 100%; padding: 12px; font-size: 16px; }
+.btn-block { العرض: 100٪; الحشوة: 12 بكسل; حجم الخط: 16 بكسل; }
 
-button:disabled { opacity: .6; cursor: not-allowed; }
+button:معطل { الشفافية: .6; المؤشر: غير مسموح; }
 
 /* ============================================================
    الشاشة الافتتاحية
@@ -165,75 +165,75 @@ button:disabled { opacity: .6; cursor: not-allowed; }
   text-align: center;
 }
 .login-card .logo-img { width: 72px; height: 72px; margin: 0 auto 4px; }
-.login-card h1 { color: var(--navy); font-size: 30px; }
-.login-sub { color: var(--earth-dark); font-size: 13px; margin-bottom: 14px; }
+.بطاقة تسجيل الدخول H1 { اللون: var(--كالفي); حجم الخط: 30 بكسل; }
+.login-sub { اللون: var(--earth-dark); حجم الخط: 13 بكسل؛ الهامش السفلي: 14 بكسل; }
 .login-note {
-  color: var(--muted);
-  font-size: 11.5px;
-  margin-top: 14px;
-  border-top: 1px dashed var(--gold);
-  padding-top: 10px;
+  اللون: var(--مكتوم));
+  حجم الخط: 11.5 بكسل;
+  الهامش الأعلى: 14 بكسل;
+  الحافة العلوية: 1 بكسل مربع متقطع (--ذهبي);
+  سطح الحشو: 10 بكسل;
 }
 
 /* الحقول العامة */
-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--navy);
-  margin: 10px 0 4px;
-  text-align: right;
+الملصق {
+  العرض: كتلة;
+  حجم الخط: 13 بكسل;
+  وزن الخط: 700;
+  اللون: VAR(--كحلي);
+  الهامش: 10 بكسل 0 4 بكسل;
+  محاذاة النص: يمين؛
 }
-input[type="text"], input[type="email"], input[type="password"],
+input[type="text"]، input[type="email"]، input[type="password"],
 input[type="date"], input[type="search"], select, textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid var(--earth-pale);
-  background: var(--white);
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--navy-dark);
-  outline: none;
-  transition: border-color .15s;
+  العرض: 100%;
+  الحشوة: 10 بكسل x 12 بكسل;
+  الإطار: 1.5px صلب var(--أرضي فاتح);
+  الخلفية: VAR(--أبيض);
+  نصف قطر الحدود: 8 بكسل;
+  حجم الخط: 14 بكسل;
+  اللون: VAR(--كحلي داكن);
+  المخطط الخارجي: لا يوجد؛
+  انتقال: لون الحدود. 15 ثانية;
 }
 input:focus, select:focus, textarea:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(201,169,97,.18);
+  لون الحافة: var(--ذهبي);
+  ظل الصندوق: 0  0 0 3px rgba(201,169,97,.18);
 }
-textarea { resize: vertical; }
+منطقة نصية { تغيير الحجم: عمودي; }
 
 .error-box {
-  background: #FBEAE9;
-  border: 1px solid var(--burgundy);
-  color: var(--burgundy);
-  border-radius: 8px;
-  padding: 9px 12px;
-  font-size: 13px;
-  margin-top: 10px;
-  text-align: right;
+  الخلفية: #FBEAE9؛
+  الحدود: 1px var صلب (--بورغندي);
+  اللون: VAR(--بورغندي);
+  نصف قطر الحدود: 8 بكسل;
+  الحشو: 9 بكسل 12 بكسل;
+  حجم الخط: 13 بكسل;
+  الهامش العلوي: 10 بكسل;
+  محاذاة النص: يمين؛
 }
 
 /* ============================================================
    الترويسة الرئيسية
    ============================================================ */
 #topbar {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: var(--navy);
-  border-bottom: 4px solid var(--gold);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 22px;
-  gap: 12px;
+  الموضع: لزج;
+  الأعلى: 0;
+  مؤشر Z: 50;
+  الخلفية: VAR(--Navy);
+  الحافة السفلية: 4 بكسل صلب var(--ذهبي);
+  الشاشة: مرنة;
+  محاذاة العناصر: في الوسط;
+  justify-content: المسافة بين;
+  الحشوة: 10 بكسل في 22 بكسل;
+  الفجوة: 12 بكسل;
 }
-.brand { display: flex; align-items: center; gap: 12px; }
-.brand-text strong { color: var(--cream); font-size: 20px; display: block; line-height: 1.3; }
-.brand-text span { color: var(--gold); font-size: 12px; }
-.topbar-actions { display: flex; align-items: center; gap: 10px; }
-#user-name { color: var(--cream); font-size: 13px; font-weight: 700; }
-#topbar .btn-ghost { color: var(--cream); border-color: var(--gold); padding: 6px 14px; }
+.brand { عرض: مرن; محاذاة العناصر: في الوسط; الفجوة: 12 بكسل; }
+.brand-text قوي { اللون: var(--الكريم); حجم الخط: 20 بكسل; العرض: كتلة; ارتفاع الخط: 1.3; }
+.brand-text span { اللون: var(--ذهبي); حجم الخط: 12 بكسل; }
+.topbar-actions { display: flex; محاذاة العناصر: في الوسط; الفجوة: 10 بكسل; }
+#user-اسم { اللون: var(--cream); حجم الخط: 13 بكسل؛ وزن الخط: 700; }
+#topbar .btn-ghost { اللون: var(--cream); لون الحواف: var(--ذهبي)؛ الحشوة: 6 بكسل 14 بكسل; }
 #topbar .btn-ghost:hover { background: var(--navy-light); }
 
 .sync {
@@ -253,58 +253,58 @@ textarea { resize: vertical; }
    التبويبات
    ============================================================ */
 #tabs {
-  display: flex;
-  gap: 4px;
-  background: var(--navy-dark);
-  padding: 0 18px;
-  flex-wrap: wrap;
+  الشاشة: مرنة;
+  الفجوة: 4 بكسل;
+  الخلفية: VAR(--كحل-داكن);
+  الحشوة: 0 18 بكسل;
+  لف مرن: لف؛
 }
 .tab {
-  background: transparent;
-  border: none;
-  color: #B9C2D8;
-  padding: 13px 20px;
-  font-size: 15px;
-  font-weight: 700;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
+  الخلفية: شفافة؛
+  الحدود: لا شيء؛
+  اللون: #B9C2D8;
+  الحشوة: 13 بكسل في 20 بكسل;
+  حجم الخط: 15 بكسل;
+  وزن الخط: 700;
+  الإطار السفلي: شفاف صلب 3 بكسل;
+  نصف قطر الحدود: 0;
 }
-.tab:hover { color: var(--cream); }
+.tab:hover { اللون: var(--cream); }
 .tab.active {
-  color: var(--cream);
-  border-bottom-color: var(--gold);
+  اللون: VAR(--كريم);
+  الإطار السفلي اللون: var(--ذهبي);
 }
 
 /* ============================================================
    المحتوى العام
    ============================================================ */
-#main { max-width: 1200px; margin: 0 auto; padding: 22px 18px 60px; }
+#main { أقصى عرض: 1200 بكسل; الهامش: 0 أوتوماتيكي; الحشوة: 22 بكسل 18 بكسل 60 بكسل; }
 
-.section-title {
-  color: var(--navy);
-  font-size: 19px;
-  margin: 26px 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--gold);
+.عنوان القسم {
+  اللون: VAR(--كحلي);
+  حجم الخط: 19 بكسل;
+  الهامش: 26 بكسل 0 12 بكسل;
+  الحشوة القاعية: 8 بكسل;
+  الحافة القاعية: 2px var صلب (--ذهبي);
 }
 
 /* بطاقات الإحصائيات */
 .stats-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
-  margin-top: 18px;
+  العرض: شبكة;
+  أعمدة القالب الشبكية: تكرار(5، 1fr);
+  الفجوة: 14 بكسل;
+  الهامش الأعلى: 18 بكسل;
 }
 .stat-card {
-  background: var(--white);
-  border-radius: 12px;
-  padding: 18px 12px;
-  text-align: center;
-  border: 1px solid var(--earth-pale);
-  border-top: 4px solid var(--navy);
-  box-shadow: 0 4px 14px rgba(27,42,78,.06);
+  الخلفية: VAR(--أبيض);
+  نصف قطر الحدود: 12 بكسل;
+  الحشوة: 18 بكسل × 12 بكسل;
+  محاذاة النص: في الوسط؛
+  الحدود: 1px Solid Var(--ترابي-شاحب));
+  حافة العلوية: 4 بكسل صلب VAR (--كحلي);
+  ظل الصندوق: 0 4 بكسل 14 بكسل RGB (27,42,78,.06);
 }
-.stat-card.stat-total { border-top-color: var(--navy); }
+.stat-card.stat-total { border-top-color: var(--Navy); }
 .stat-card.cat-electricity { border-top-color: #D9A441; }
 .stat-card.cat-water { border-top-color: #3E7CB1; }
 .stat-card.cat-telecom { border-top-color: #3E8E6E; }
@@ -357,50 +357,50 @@ textarea { resize: vertical; }
   font-family: 'Noto Sans Arabic';
 }
 .card-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-.card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.card-title { font-size: 15px; color: var(--navy); line-height: 1.4; }
-.card-meta { font-size: 12.5px; color: var(--earth-dark); display: flex; flex-direction: column; gap: 3px; }
-.card-meta .meta-row { display: flex; justify-content: space-between; gap: 6px; }
-.meta-k { color: var(--muted); flex-shrink: 0; }
-.meta-v { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.card-top { display: flex; محاذاة العناصر: مرن-الانطلاق; justify-content: المسافة بين; الفجوة: 8 بكسل; }
+.card-title { حجم الخط: 15px; اللون: VAR(--كحلي)؛ ارتفاع الخط: 1.4; }
+.card-meta { حجم الخط: 12.5 بكسل; اللون: var(--تراب-داكن); الشاشة: مرنة; اتجاه مرن: عمود; الفجوة: 3 بكسل; }
+.card-meta .meta-row { display: flex; justify-content: المسافة بين; الفجوة: 6 بكسل; }
+.meta-k { اللون: var(--مكتوم); مرن-انكماش: 0; }
+.meta-v { محاذاة النص: يسار; الفائض: مخفي; تجاوز النص: النقاط النقطية؛ الفراغات البيضاء: nowrap; أقصى عرض: 60%; }
 .card-actions {
-  margin-top: auto;
-  display: flex;
-  gap: 8px;
-  border-top: 1px dashed var(--earth-pale);
-  padding-top: 9px;
+  الهامش العلوي: تلقائي;
+  الشاشة: مرنة;
+  الفجوة: 8 بكسل;
+  حافة علوية: 1 بكسل متقطع متقطع (--أرضي فاتح);
+  سطح الحشو: 9 بكسل;
 }
 .icon-btn {
-  flex: 1;
-  background: var(--earth-pale);
-  color: var(--navy);
-  border: 1px solid transparent;
-  padding: 6px 10px;
-  font-size: 13px;
-  font-weight: 700;
+  مرن: 1;
+  الخلفية: VAR(--earth-pale);
+  اللون: VAR(--كحلي);
+  الإطار: 1 بكسل شفاف صلب;
+  الحشوة: 6 بكسل 10 بكسل;
+  حجم الخط: 13 بكسل;
+  وزن الخط: 700;
 }
-.icon-btn:hover { border-color: var(--gold); }
-.icon-btn.danger { background: #FBEAE9; color: var(--burgundy); }
-.icon-btn.danger:hover { border-color: var(--burgundy); }
+.icon-btn:hover { لون الحدود: var(--ذهبي); }
+.icon-btn.danger { خلفية: #FBEAE9; اللون: VAR(--بورغندي); }
+.icon-btn.danger:hover { لون الحدود: var(--Burgundy); }
 
 /* شارة التصنيف */
-.badge {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
+.شارة {
+  العرض: كتلة متداخلة؛
+  حجم الخط: 11 بكسل;
+  وزن الخط: 700;
+  الحشوة: 3 بكسل 10 بكسل;
+  نصف قطر الحدود: 999 بكسل;
+  الفراغات البيضاء: nowrap;
   font-family: 'Noto Sans Arabic';
 }
-.badge.cat-electricity { background: #FBF0DA; color: #8A5B12; }
-.badge.cat-water       { background: #E3EEF7; color: #275D86; }
-.badge.cat-telecom     { background: #E5F2EC; color: #2C6B50; }
-.badge.cat-other       { background: #F4ECD8; color: var(--earth-dark); }
+.badge.cat-electricity { خلفية: #FBF0DA; اللون: #8A5B12; }
+.badge.cat-water { خلفية: #E3EEF7; اللون: #275D86; }
+.badge.cat-telecom { خلفية: #E5F2EC; اللون: #2C6B50; }
+.badge.cat-other { background: #F4ECD8; اللون: VAR(--تراب-داكن); }
 
-.empty {
-  text-align: center;
-  color: var(--earth-dark);
+.فارغ {
+  محاذاة النص: في الوسط؛
+  اللون: VAR(--تراب-داكن);
   background: var(--earth-pale);
   border: 1.5px dashed var(--gold);
   border-radius: 12px;
@@ -432,61 +432,61 @@ textarea { resize: vertical; }
   margin-top: 12px;
 }
 .check-line input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--gold);
+  العرض: 18 بكسل;
+  الارتفاع: 18 بكسل;
+  لون اللمسة: VAR(--ذهبي);
 }
 
 /* صفحات التقرير قبل الطباعة */
 .report-pages { margin-top: 26px; }
 .report-page {
-  background: var(--white);
-  width: 100%;
-  max-width: 794px;
-  min-height: 1100px;
-  margin: 0 auto 26px;
-  position: relative;
-  box-shadow: 0 8px 26px rgba(27,42,78,.16);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  الخلفية: VAR(--أبيض);
+  العرض: 100%;
+  أقصى عرض: 794 بكسل;
+  الحد الأدنى للارتفاع: 1100 بكسل;
+  الهامش: 0 أوتوماتيكي 26 بكسل;
+  الموقع: قريب؛
+  ظل الصندوق: 0 8 بكسل 26 بكسل RGB (27,42,78,.16);
+  الفائض: مخفي;
+  الشاشة: مرنة;
+  اتجاه مرن: عمود;
 }
 .rp-header {
-  background: var(--navy);
-  border-bottom: 4px solid var(--gold);
-  color: var(--cream);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 24px;
+  الخلفية: VAR(--Navy);
+  الحافة السفلية: 4 بكسل صلب var(--ذهبي);
+  اللون: VAR(--كريم);
+  الشاشة: مرنة;
+  محاذاة العناصر: في الوسط;
+  الفجوة: 12 بكسل;
+  الحشو: 12 بكسل 24 بكسل;
 }
-.rp-header .rp-logo { width: 46px; height: 46px; object-fit: contain; background: var(--white); border-radius: 6px; padding: 3px; border: none; }
-.rp-head-title { flex: 1; font-size: 15px; font-weight: 700; font-family: 'Noto Sans Arabic'; }
-.rp-head-title span { display: block; font-size: 10px; color: var(--gold); font-weight: 400; margin-top: 2px; }
-.rp-page-num { font-size: 11px; color: var(--gold); font-family: 'Noto Sans Arabic'; }
-.rp-body { padding: 20px 26px; flex: 1; }
+.rp-header .rp-logo { العرض: 46 بكسل; الارتفاع: 46 بكسل; ملاءمة الكائن: احتواء; الخلفية: var(--بيضاء)؛ نصف قطر الحدود: 6 بكسل; الحشوة: 3 بكسل; الحدود: لا شيء؛ }
+.rp-head-title { flex: 1; حجم الخط: 15 بكسل; وزن الخط: 700; font-family: 'Noto Sans Arabic'; }
+.rp-head-title span { display: block; حجم الخط: 10 بكسل; اللون: var(--ذهبي)؛ وزن الخط: 400; الهامش الأعلى: 2 بكسل; }
+.rp-page-num { حجم الخط: 11 بكسل; اللون: var(--ذهبي)؛ font-family: 'Noto Sans Arabic'; }
+.rp-body { الحشوة: 20px 26px; مرن: 1; }
 .rp-footer {
-  background: var(--earth-pale);
-  border-top: 2px solid var(--gold);
-  color: var(--earth-dark);
-  font-size: 11px;
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 24px;
+  الخلفية: VAR(--earth-pale);
+  الحافة العلوية: 2px صلب var(--ذهبي);
+  اللون: VAR(--تراب-داكن);
+  حجم الخط: 11 بكسل;
+  الشاشة: مرنة;
+  justify-content: المسافة بين;
+  الحشوة: 8 بكسل و24 بكسل;
 }
 /* غلاف التقرير */
-.report-page.cover { background: var(--cream); text-align: center; }
+.report-page.cover { background: var(--cream); محاذاة النص: في الوسط؛ }
 .rp-band {
-  background: var(--navy);
-  border-bottom: 5px solid var(--gold);
-  padding: 26px 16px 30px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  الخلفية: VAR(--Navy);
+  الحافة السفلية: 5 بكسل صلب var(--ذهبي);
+  الحشوة: 26 بكسل 16 بكسل 30 بكسل;
+  الشاشة: مرنة;
+  اتجاه مرن: عمود;
+  محاذاة العناصر: في الوسط;
+  الفجوة: 4 بكسل;
 }
-.rp-band .rp-logo { width: 84px; height: 84px; border-radius: 12px; padding: 5px; border: none; }
-.rp-band .rp-m { color: var(--cream); font-size: 22px; font-weight: 700; font-family: 'Noto Sans Arabic'; }
+.rp-band .rp-logo { العرض: 84px; الارتفاع: 84 بكسل; نصف قطر الحدود: 12 بكسل؛ الحشو: 5 بكسل; الحدود: لا شيء؛ }
+.rp-band .rp-m { اللون: var(--cream); حجم الخط: 22 بكسل; وزن الخط: 700; font-family: 'Noto Sans Arabic'; }
 .rp-band .rp-m2 { color: var(--gold); font-size: 12px; font-family: 'Noto Sans Arabic'; }
 .rp-band .rp-m3 { color: var(--earth-pale); font-size: 11px; }
 .rp-cover-title { color: var(--navy); font-size: 27px; font-weight: 700; margin-top: 60px; font-family: 'Noto Sans Arabic'; }
@@ -843,4 +843,217 @@ textarea { resize: vertical; }
   text-align: center;
   padding-top: 3px;
   font-family: 'Noto Sans Arabic';
+}
+
+/* ============================================================
+   شريط صور البطاقة — يعرض جميع صور المشروع مع تصنيف كل صورة
+   ============================================================ */
+.img-strip {
+  display: flex;
+  gap: 6px;
+  height: 100%;
+  padding: 7px;
+  overflow-x: auto;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+.img-strip::-webkit-scrollbar { height: 6px; }
+.img-strip::-webkit-scrollbar-track { background: var(--navy-dark); border-radius: 3px; }
+.img-strip::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 3px; }
+.strip-item {
+  flex: 0 0 auto;
+  height: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.item-item img {
+  الارتفاع: 118 بكسل;
+  العرض: 118 بكسل;
+  تناسب الجسم: غطاء;
+  نصف قطر الحدود: 8 بكسل;
+  الإطار: 1.5 بكسل نسخة صلبة (--ذهبي);
+  المؤشر: التكبير;
+  العرض: كتلة;
+  الخلفية: VAR(--كحل-داكن);
+}
+.strip-item.single { flex: 1 1 auto; }
+.ript-item.single img { العرض: 100٪; الارتفاع: 100%; }
+.شريط عنصر figcaption {
+  حجم الخط: 10 بكسل;
+  اللون: var(--ذهبي-ضوء);
+  محاذاة النص: في الوسط؛
+  الهامش الأعلى: 4 بكسل;
+  أقصى عرض: 118 بكسل;
+  الفائض: مخفي;
+  تجاوز النص: النقاط النقطية؛
+  الفراغات البيضاء: nowrap;
+  font-family: 'Noto Sans Arabic';
+}
+.strip-noimg {
+  العرض: 118 بكسل;
+  الارتفاع: 118 بكسل;
+  حجم الخط: 11 بكسل;
+  نصف قطر الحدود: 8 بكسل;
+  الحافة: 1 بكسل متقطع متقطع (--ذهبي);
+}
+
+/* ============================================================
+   عارض الصور بالحجم الكامل (يُفتح بالضغط على أي صورة بالبطاقات)
+   ============================================================ */
+طبقة #lightbox {
+  الموقع: ثابت;
+  الإدخال الداخلي: 0;
+  مؤشر Z: 1200;
+  الخلفية: RGBA(18، 35، 63، .93);
+  الشاشة: مرنة;
+  اتجاه مرن: عمود;
+  محاذاة العناصر: في الوسط;
+  justify-content: center;
+  الفجوة: 12 بكسل;
+  الحشو: 24 بكسل;
+}
+#lightbox التراكب img {
+  أقصى عرض: 94%;
+  أقصى ارتفاع: 76 فولت ساعة;
+  نصف قطر الحدود: 10 بكسل;
+  الحواف: 2px متغير صلب (--ذهبي);
+  ظل الصندوق: 0 12 بكسل 40 بكسل RGB (0، 0، 0، .45);
+  الخلفية: VAR(--أبيض);
+}
+.lb-label {
+  اللون: var(--ذهبي-ضوء);
+  حجم الخط: 14 بكسل;
+  وزن الخط: 700;
+  محاذاة النص: في الوسط؛
+  font-family: 'Noto Sans Arabic';
+}
+.lb-close {
+  الخلفية: VAR(--ذهبي);
+  اللون: VAR(--كحلي داكن);
+  الحدود: لا شيء؛
+  نصف قطر الحدود: 999 بكسل;
+  الحشوة: 8 بكسل 28 بكسل;
+  وزن الخط: 800;
+  حجم الخط: 13 بكسل;
+  المؤشر: المؤشر؛
+  font-family: inherit;
+}
+.lb-close:hover { خلفية: var(--gold-light); }
+
+/* ============================================================
+   المخططات الدائرية (دونات) — توزيع المشاريع على المقاولين
+   ============================================================ */
+.لوحة دونات {
+  الشاشة: مرنة;
+  الفجوة: 18 بكسل;
+  محاذاة العناصر: في الوسط;
+  لف مرن: لف؛
+  الهامش: 4 بكسل 0 16 بكسل;
+}
+.donut-main {
+  الموقع: قريب؛
+  العرض: 180 بكسل;
+  الارتفاع: 180 بكسل;
+  مرن: 0 0 أوتوماتيكي;
+  الهامش المضمن-الانطلاق: 4 بكسل;
+}
+.donut-main svg { display: block; }
+.مركز الدونا {
+  الموقع: مطلق؛
+  الإدخال الداخلي: 0;
+  الشاشة: مرنة;
+  اتجاه مرن: عمود;
+  محاذاة العناصر: في الوسط;
+  justify-content: center;
+  أحداث المؤشر: لا شيء؛
+}
+.donut-center b { حجم الخط: 30 بكسل; اللون: VAR(--كحلي)؛ ارتفاع الخط: 1.1; }
+.نطاق وسط الدونات: 11.5 بكسل؛  اللون: var(--تراب-داكن); وزن الخط: 700; }
+.donut-legend {
+  مرن: 1;
+  الحد الأدنى للعرض: 230 بكسل;
+  الشاشة: مرنة;
+  اتجاه مرن: عمود;
+  الفجوة: 6 بكسل;
+}
+.dl-row {
+  الشاشة: مرنة;
+  محاذاة العناصر: في الوسط;
+  الفجوة: 8 بكسل;
+  الخلفية: VAR(--كريم);
+  الحدود: 1px Solid Var(--ترابي-شاحب));
+  نصف قطر الحدود: 8 بكسل;
+  الحشوة: 6 بكسل 10 بكسل;
+  حجم الخط: 12.5 بكسل;
+}
+.dl-dot { العرض: 12px; الارتفاع: 12 بكسل; نصف قطر الحدود: 50٪; مرن: 0 0 أوتوماتيكي; }
+.dl-name {
+  وزن الخط: 700;
+  اللون: VAR(--كحلي);
+  مرن: 1;
+  الفائض: مخفي;
+  تجاوز النص: النقاط النقطية؛
+  الفراغات البيضاء: nowrap;
+}
+.dl-count { اللون: var(--earth-dark ); وزن الخط: 700; الفراغات البيضاء: nowrap; }
+.dl-pct { اللون: var(--الأرض); وزن الخط: 800; الحد الأدنى للعرض: 44 بكسل; محاذاة النص: يسار; }
+
+.دونات-كاردز {
+  العرض: شبكة;
+  الشبكة-قالب-الأعمدة: تكرار (تعبئة تلقائية، الحد الأدنى (195 بكسل، 1 فر));
+  الفجوة: 12 بكسل;
+  الهامش السفلي: 16 بكسل;
+}
+.دونات-كارد {
+  الخلفية: VAR(--أبيض);
+  الحدود: 1px Solid Var(--ترابي-شاحب));
+  نصف قطر الحدود: 12 بكسل;
+  الحشوة: 14 بكسل 10 بكسل 12 بكسل;
+  محاذاة النص: في الوسط؛
+  ظل: 0 2 بكسل 8 بكسل RGBA(27، 42، 78، .05);
+  الانتقال: تحويل . 15 ثانية إسعاج، صندوق-ظل. 15 ثانية سهلة؛
+}
+.دونات-كارد:يحوم { تحويل: translateY(-3px); ظل الصندوق: 0 8 بكسل 18 بكسل RGB (27، 42، 78، .12); }
+.حلقة دونات { الموقع: نسبي; العرض: 96 بكسل; الارتفاع: 96 بكسل; الهامش: 0 أوتوماتيكي 8px; }
+.donut-ring svg { display: block; }
+.مركز الحلقة {
+  الموقع: مطلق؛
+  الإدخال الداخلي: 0;
+  الشاشة: مرنة;
+  اتجاه مرن: عمود;
+  محاذاة العناصر: في الوسط;
+  justify-content: center;
+  أحداث المؤشر: لا شيء؛
+}
+.ring-center b { font-size: 20px; اللون: VAR(--كحلي)؛ ارتفاع الخط: 1.1; }
+.حلقة منتصف المدى { حجم الخط: 9.5px; اللون: var(--تراب-داكن); وزن الخط: 700; }
+.dc-name {
+  وزن الخط: 800;
+  اللون: VAR(--كحلي);
+  حجم الخط: 13.5 بكسل;
+  الفائض: مخفي;
+  تجاوز النص: النقاط النقطية؛
+  الفراغات البيضاء: nowrap;
+}
+.dc-sub { حجم الخط: 11 بكسل; اللون: var(--الأرض); الهامش الأعلى: 2 بكسل; وزن الخط: 700; }
+.dc-chips { display: flex; الفجوة: 5 بكسل; justify-content: center; الهامش العلوي: 8px; لف مرن: لف؛ }
+مدى .dc-chites {
+  حجم الخط: 10.5 بكسل;
+  الحشو: 3 بكسل في 8 بكسل;
+  نصف قطر الحدود: 999 بكسل;
+  الخلفية: VAR(--earth-pale);
+  اللون: VAR(--تراب-داكن);
+  وزن الخط: 700;
+  الإطار: 1 بكسل #DCD1B5 صلب؛
+  الفراغات البيضاء: nowrap;
+}
+.dc-chips span.ok { background: #E5F2EC; اللون: #2C6B50; لون الحواف: #CBE3D6; }
+.dc-chips span.bad { خلفية: #FBEAE9; اللون: var(--بورغندي); لون الحواف: #F0D2D0; }
+
+@media (أقصى عرض: 640 بكسل) {
+  .donut-main { العرض: 150 بكسل; الارتفاع: 150 بكسل; }
+  .donut-main svg { العرض: 150 بكسل; الارتفاع: 150 بكسل; }
+  .donut-center b { حجم الخط: 24px; }
+  .donut-board { justify-content: center; }
 }
