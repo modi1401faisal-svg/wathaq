@@ -675,3 +675,172 @@ textarea { resize: vertical; }
   }
   .report-page:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* ============================================================
+   إضافات التحديث: رفع متعدد الصور + الاختبارات + إحصائيات المقاولين
+   ============================================================ */
+
+/* حقول رفع الصور المخفية (تُفتح بأزرار المعرض والكاميرا) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* صف أزرار الرفع داخل نافذة المشروع */
+.upload-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.upload-row .btn-ghost { flex: 1 1 140px; padding: 9px 14px; }
+.upload-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.upload-empty {
+  font-size: 12.5px;
+  color: var(--muted);
+  background: var(--earth-pale);
+  border: 1.5px dashed var(--gold);
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+/* قائمة صور المشروع داخل النافذة: مصغّرة + خانة تصنيف + إزالة */
+#f-images-list { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.img-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--earth-pale);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding: 8px;
+}
+.img-thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1.5px solid var(--gold);
+  background: var(--white);
+  flex-shrink: 0;
+}
+.img-row-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.img-row-body .img-label { padding: 8px 10px; font-size: 13px; }
+.img-row-body .icon-btn { flex: 0 0 auto; font-size: 12px; padding: 5px 10px; }
+
+/* بطاقات إحصائيات الاختبارات (ناجحة/راسبة) */
+.stat-card.stat-pass { border-top-color: #3E8E6E; }
+.stat-card.stat-fail { border-top-color: var(--burgundy); }
+.badge.res-pass { background: #E5F2EC; color: #2C6B50; }
+.badge.res-fail { background: #FBEAE9; color: var(--burgundy); }
+
+/* تبويب الاختبارات */
+.tests-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.tests-toolbar .tests-input { flex: 1 1 240px; }
+.tests-toolbar .tests-input label { margin-top: 0; }
+.tests-toolbar .btn-primary { flex-shrink: 0; }
+.tests-stats { margin-top: 4px; grid-template-columns: repeat(3, 1fr); }
+.test-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  margin-top: 6px;
+}
+.test-form-grid input,
+.test-form-grid select { margin: 0; }
+@media (max-width: 900px) {
+  .test-form-grid { grid-template-columns: 1fr 1fr; }
+  .tests-stats { grid-template-columns: repeat(3, 1fr); }
+}
+
+#tests-table-wrap { overflow-x: auto; margin-top: 16px; }
+.tests-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: var(--white);
+  box-shadow: 0 4px 14px rgba(27,42,78,.06);
+}
+.tests-table th {
+  background: var(--navy);
+  color: var(--cream);
+  padding: 9px 8px;
+  font-size: 12.5px;
+  font-family: 'Noto Sans Arabic';
+}
+.tests-table td {
+  border: 1px solid var(--earth-pale);
+  padding: 8px;
+  text-align: center;
+  color: var(--navy-dark);
+}
+.tests-table tr:nth-child(even) td { background: var(--cream); }
+.tests-table .icon-btn { padding: 4px 10px; font-size: 12px; }
+
+/* جدول إحصائيات المقاولين في لوحة المعلومات */
+#contractors-stats { overflow-x: auto; }
+.cs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: var(--white);
+  box-shadow: 0 4px 14px rgba(27,42,78,.06);
+}
+.cs-table th {
+  background: var(--navy);
+  color: var(--cream);
+  padding: 9px 8px;
+  font-size: 12.5px;
+  font-family: 'Noto Sans Arabic';
+}
+.cs-table td {
+  border: 1px solid var(--earth-pale);
+  padding: 8px;
+  text-align: center;
+  color: var(--navy-dark);
+}
+.cs-table tr:nth-child(even) td { background: var(--cream); }
+.cs-table td.cs-name { text-align: right; font-weight: 700; color: var(--navy); }
+
+/* حقلتا نطاق التاريخ في أدوات التقرير */
+.date-range { display: flex; gap: 10px; }
+.date-range > div { flex: 1; }
+
+/* شبكة صور المشروع داخل صفحة المقاول في التقرير (تصنيف تحت كل صورة) */
+.rp-imgs { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 10px; }
+.rp-imgbox { width: 150px; margin: 0; }
+.rp-imgframe {
+  display: block;
+  height: 150px;
+  background: var(--earth-pale);
+  border: 1.5px solid var(--gold);
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+.rp-imgframe img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rp-imgframe .no-img {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--earth-dark);
+  font-size: 12px;
+}
+.rp-imgbox figcaption {
+  font-size: 10.5px;
+  color: var(--earth-dark);
+  text-align: center;
+  padding-top: 3px;
+  font-family: 'Noto Sans Arabic';
+}
