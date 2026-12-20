@@ -17,6 +17,18 @@
      لا تُطبع في PDF ولا تُنسخ إلى Word)
    - زر «استخراج الصور»: تنزيل صور المشاريع كملفات مستقلة لبرامج أخرى
    - مخطط إحصائيات في لوحة المعلومات وداخل التقرير (PDF و Word)
+
+   إصلاح الجوال (iPhone و Safari وجميع متصفحات iOS):
+   - السبب: متصفحات iOS تحجب «كوكيز الطرف الثالث»، فلا يُحفظ كوكي الجلسة
+     القادم من سحابة Appwrite ولا يُرسل — لذلك كان الدخول يبدو بلا أي
+     استجابة على الجوال رغم عمله تماماً على الكمبيوتر.
+   - الحل: نفس آلية حزمة Appwrite الرسمية (X-Fallback-Cookies):
+     السحابة ترسل بيانات الجلسة في ترويسة الاستجابة، نخزّنها محلياً
+     في المتصفح (localStorage) ونرسلها في ترويسة كل طلب لاحق،
+     فيعمل الدخول والصور والتقارير على الجوال دون أي تغيير
+     في قاعدة البيانات أو الحسابات أو بيانات الموظفين.
+   - كما أُضيفت معالجة مرئية لكل الأخطاء (لا فشل صامت بعد الآن)،
+     وربط مباشر بزر «تسجيل الدخول» بجانب حدث النموذج لضمان العمل على كل الأجهزة.
    ============================================================ */
 
 // ========================= 1) الإعدادات العامة (معرّفات عامة فقط) =========================
@@ -104,9 +116,30 @@ function translateError(err) {
   return (err && err.message) || "تعذر إتمام العملية — حاول من جديد";
 }
 
+// ========================= 2-أ) بديل الكوكيز للجوال (iPhone/Safari) =========================
+
+// متصفحات iOS تحجب كوكيز الطرف الثالث، فنخزن بيانات الجلسة محلياً ونرسلها
+// في ترويسة X-Fallback-Cookies — وهي نفس آلية حزمة Appwrite الرسمية
+// (يستخدم نفس المفتاح cookieFallback لتوافق الجلسات مع الحزمة الرسمية)
+const FALLBACK_KEY = "cookieFallback";
+
+function getFallback() {
+  try { return window.localStorage.getItem(FALLBACK_KEY) || ""; } catch (e) { return ""; }
+}
+
+function saveFallback(value) {
+  if (!value) return;
+  try { window.localStorage.setItem(FALLBACK_KEY, String(value)); } catch (e) {}
+}
+
+function clearFallback() {
+  try { window.localStorage.removeItem(FALLBACK_KEY); } catch (e) {}
+}
+
 // نداء موحد للسحابة (بدون أي مكتبات خارجية)
 async function api(path, options = {}) {
   const isForm = options.body instanceof FormData;
+  const fallback = getFallback();
   let res;
   try {
     res = await fetch(ENDPOINT + path, {
@@ -115,6 +148,7 @@ async function api(path, options = {}) {
       headers: Object.assign(
         { "X-Appwrite-Project": PROJECT_ID },
         isForm ? {} : { "Content-Type": "application/json" },
+        fallback ? { "X-Fallback-Cookies": fallback } : {},
         options.headers || {}
       ),
       body: isForm ? options.body : options.body ? JSON.stringify(options.body) : undefined,
@@ -124,7 +158,12 @@ async function api(path, options = {}) {
     err.code = "network";
     throw err;
   }
+  // السحابة ترسل بيانات الجلسة للمتصفحات التي تحجب الكوكيز — نخزنها فوراً
+  const fbResp = res.headers.get("X-Fallback-Cookies");
+  if (fbResp) saveFallback(fbResp);
   if (res.status === 401 && !options.pass401) {
+    // الجلسة غير صالحة — نحذف النسخة المحلية القديمة ثم نطلب الدخول من جديد
+    clearFallback();
     const err = new Error("انتهت الجلسة — سجّل الدخول من جديد");
     err.code = "user_session_not_found";
     throw err;
@@ -143,9 +182,13 @@ async function api(path, options = {}) {
 
 // نداء يعيد ملفاً (لتحميل الصور محميّة بالجلسة)
 async function apiBlob(path) {
+  const fallback = getFallback();
   const res = await fetch(ENDPOINT + path, {
     credentials: "include",
-    headers: { "X-Appwrite-Project": PROJECT_ID },
+    headers: Object.assign(
+      { "X-Appwrite-Project": PROJECT_ID },
+      fallback ? { "X-Fallback-Cookies": fallback } : {}
+    ),
   });
   if (!res.ok) throw new Error("تعذر تحميل الصورة");
   return res.blob();
@@ -220,8 +263,11 @@ function adaptLoginScreen() {
 }
 
 // تسجيل الدخول باسم الموظف (مع إنشاء الحساب تلقائياً أول مرة)
+// loginBusy يمنع التنفيذ المزدوج لأن الزر مربوط بحدثي click و submit معاً
+let loginBusy = false;
 async function doLogin(ev) {
-  ev.preventDefault();
+  if (ev && ev.preventDefault) ev.preventDefault();
+  if (loginBusy) return;
   const name = $("login-email").value.trim();
   const typed = $("login-password").value;
   const errBox = $("login-error");
@@ -240,6 +286,7 @@ async function doLogin(ev) {
   const isGate = typed === GATE_PASSWORD;
   const authPass = isGate ? REAL_PASSWORD : typed;
 
+  loginBusy = true;
   btn.disabled = true;
   btn.textContent = "جارٍ الدخول...";
   try {
@@ -268,7 +315,11 @@ async function doLogin(ev) {
     }
     currentUser = await api("/account");
     await enterApp();
+  } catch (e) {
+    // أي خطأ غير متوقع يظهر للموظف بنص واضح — لا فشل صامت (سبب مشكلة الجوال السابقة)
+    fail(translateError(e));
   } finally {
+    loginBusy = false;
     btn.disabled = false;
     btn.textContent = "تسجيل الدخول";
   }
@@ -276,7 +327,8 @@ async function doLogin(ev) {
 
 // الخروج
 async function doLogout() {
-  try { await api("/account/sessions/current", { method: "DELETE" }); } catch (ignore) {}
+  try { await api("/account/sessions/current", { method: "DELETE", pass401: true }); } catch (ignore) {}
+  clearFallback();
   location.reload();
 }
 
@@ -1348,6 +1400,9 @@ async function exportWord() {
 function bindEvents() {
   // الدخول والخروج وكلمة المرور
   $("login-form").addEventListener("submit", doLogin);
+  // ربط مباشر بزر «تسجيل الدخول» لضمان العمل على كل المتصفحات والجوال
+  // (doLogin نفسه يمنع التنفيذ المزدوج عبر loginBusy)
+  $("btn-login").addEventListener("click", doLogin);
   $("btn-logout").addEventListener("click", doLogout);
   buildPasswordUI();
   buildReportTools();
@@ -1435,6 +1490,28 @@ function bindEvents() {
   // الضغط على مؤشر المزامنة = تحديث يدوي
   $("sync-indicator").addEventListener("click", () => refreshData(false));
 }
+
+// شبكة أمان عامة: أي خطأ غير معالج يظهر للموظف بدل الفشل الصامت
+// (سبب ظهور «لا يحدث شيء» عند الضغط على زر الدخول في الجوال سابقاً)
+window.addEventListener("unhandledrejection", (ev) => {
+  try {
+    const reason = ev && ev.reason ? ev.reason : {};
+    if (reason && reason.code === "user_session_not_found") {
+      clearFallback();
+      showLoginAgain();
+    } else {
+      const msg = translateError(reason);
+      const loginVisible = !$("login-screen").classList.contains("hidden");
+      if (loginVisible && $("login-error")) {
+        $("login-error").textContent = msg;
+        $("login-error").classList.remove("hidden");
+      } else {
+        toast(msg, true);
+      }
+    }
+    if (ev && ev.preventDefault) ev.preventDefault();
+  } catch (ignore) {}
+});
 
 // انطلاق التطبيق
 initSession();
