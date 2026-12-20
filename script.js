@@ -1557,17 +1557,43 @@ function buildReport() {
   return promises;
 }
 
+// خزنة صور التقرير المصغّرة (منفصلة عن خزنة الصور الأصلية للعارض)
+const reportImgCache = new Map();
+
+// تصغير صورة التقرير عبر Canvas — يخفف الذاكرة ويجعل معاينة الطباعة
+// تُحمّل بسرعة على الجوال (الصورة الأصلية تُترك للعارض كما هي)
+function shrinkBlobForReport(blob) {
+  return new Promise((resolve) => {
+    try {
+      const im = new Image();
+      const u = URL.createObjectURL(blob);
+      im.onload = () => {
+        const MAX = 1200;
+        const sc = Math.min(1, MAX / Math.max(im.naturalWidth || 1, im.naturalHeight || 1));
+        if (sc >= 1) { URL.revokeObjectURL(u); resolve(null); return; }
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.naturalWidth * sc));
+        c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob((b) => { URL.revokeObjectURL(u); resolve(b || null); }, "image/jpeg", 0.85);
+      };
+      im.onerror = () => { URL.revokeObjectURL(u); resolve(null); };
+      im.src = u;
+    } catch (e) { resolve(null); }
+  });
+}
+
 function resolveImageForReport(imgEl) {
   const url = imgEl.dataset.img;
   const fileId = (String(url || "").match(/\/files\/([^\/?]+)/) || [])[1];
   if (!fileId) return Promise.resolve();
-  if (blobCache.has(fileId)) { imgEl.src = blobCache.get(fileId); return Promise.resolve(); }
+  if (reportImgCache.has(fileId)) { imgEl.src = reportImgCache.get(fileId); return Promise.resolve(); }
   return apiBlob("/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view")
-    .then((blob) => {
-      const objUrl = URL.createObjectURL(blob);
-      blobCache.set(fileId, objUrl);
+    .then((blob) => shrinkBlobForReport(blob).then((small) => {
+      const objUrl = URL.createObjectURL(small || blob);
+      reportImgCache.set(fileId, objUrl);
       imgEl.src = objUrl;
-    })
+    }))
     .catch(() => {
       const box = imgEl.closest(".rp-imgframe, .rp-photo");
       if (box) box.innerHTML = '<div class="no-img">تعذر تحميل الصورة</div>';
