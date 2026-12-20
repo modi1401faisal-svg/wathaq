@@ -1,4 +1,4 @@
-/*============================================================
+/* ============================================================
    وَثِّق — منصة توثيق وأرشفة مشاريع أمانة الأحساء
    ملف المنطق — كل وظائف التطبيق والربط بالسحابة (Appwrite)
    الدخول بحسابات الموظفين — لا توجد أي مفاتيح سرية في هذا الملف
@@ -1614,19 +1614,73 @@ async function previewReport() {
   }
 }
 
-// طباعة / حفظ PDF
+// طباعة / حفظ PDF — تعمل على اللابتوب والجوال
 async function printReport() {
   if (!reportList().length && !reportTests().length) { toast("لا توجد مشاريع أو اختبارات ضمن النطاق المحدد", true); return; }
   syncBusy(true);
   try {
     const promises = buildReport();
     await Promise.all(promises);
-    setTimeout(() => window.print(), 350);
+    if (isMobileDevice()) {
+      // متصفحات الجوال (آيفون وأندرويد) ترفض فتح لوحة الطباعة إذا انتهت
+      // إيماءة اللمس أثناء تجهيز التقرير، لذلك نظهر زر طباعة مباشراً
+      // يُضغط بلمسة حقيقية = مضمون العمل 100% على كل المتصفحات
+      showPrintBar();
+      toast("تم تجهيز التقرير — اضغط زر «طباعة / PDF» أسفل الشاشة");
+    } else {
+      // اللابتوب: طباعة مباشرة كما في السابق
+      setTimeout(() => window.print(), 350);
+    }
   } catch (e) {
     toast(e.message, true);
   } finally {
     syncBusy(false);
   }
+}
+
+// هل الجهاز جوال؟ (آيفون / أندرويد / آيباد)
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+         ((navigator.maxTouchPoints || 0) > 1 && /Safari/i.test(navigator.userAgent));
+}
+
+// شريط الطباعة للجوال: زر يستدعي الطباعة مباشرة بإيماءة المستخدم
+function showPrintBar() {
+  let bar = $("print-bar");
+  if (!bar) {
+    if (!document.getElementById("print-bar-style")) {
+      const st = document.createElement("style");
+      st.id = "print-bar-style";
+      st.textContent =
+        "#print-bar{position:fixed;right:14px;left:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;" +
+        "display:flex;align-items:center;gap:12px;background:#1B2A4E;color:#FAF5E9;border:1.5px solid #C9A961;" +
+        "border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(27,42,78,.45);font-size:13.5px}" +
+        "#print-bar .pb-text{flex:1;line-height:1.7}" +
+        "#print-bar .pb-text b{color:#C9A961}" +
+        "#print-bar #btn-print-now{flex-shrink:0;border:none;cursor:pointer;background:#C9A961;color:#1B2A4E;" +
+        "font-weight:bold;font-family:inherit;font-size:14.5px;padding:12px 22px;border-radius:10px}" +
+        "#print-bar .pb-close{flex-shrink:0;background:transparent;color:#FAF5E9;border:none;font-size:17px;" +
+        "cursor:pointer;padding:4px 6px;line-height:1;font-family:inherit}" +
+        "@media (max-width:480px){#print-bar{flex-wrap:wrap}#print-bar #btn-print-now{flex:1 1 100%;order:3}}" +
+        "@media print{#print-bar{display:none !important}}";
+      document.head.appendChild(st);
+    }
+    bar = document.createElement("div");
+    bar.id = "print-bar";
+    bar.innerHTML =
+      '<div class="pb-text"><b>التقرير جاهز للطباعة</b> — ستفتح لوحة الطباعة، اختر طابعة أو «حفظ كـ PDF»</div>' +
+      '<button type="button" id="btn-print-now">طباعة / PDF</button>' +
+      '<button type="button" class="pb-close" title="إغلاق">✕</button>';
+    document.body.appendChild(bar);
+    bar.querySelector("#btn-print-now").addEventListener("click", () => window.print());
+    bar.querySelector(".pb-close").addEventListener("click", () => { bar.style.display = "none"; });
+  }
+  bar.style.display = "flex";
+}
+
+function hidePrintBar() {
+  const bar = $("print-bar");
+  if (bar) bar.style.display = "none";
 }
 
 // تنزيل Word — غلاف + جدول تفصيلي أو قسم شامل لكل مقاول (صوره واختباراته)
