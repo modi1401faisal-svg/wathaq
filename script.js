@@ -1,4 +1,4 @@
-/* ============================================================
+ ============================================================
    وَثِّق — منصة توثيق وأرشفة مشاريع أمانة الأحساء
    ملف المنطق — كل وظائف التطبيق والربط بالسحابة (Appwrite)
    الدخول بحسابات الموظفين — لا توجد أي مفاتيح سرية في هذا الملف
@@ -688,9 +688,13 @@ function buildStatsUI() {
   const h = document.createElement("h3");
   h.textContent = "الإحصائيات — توزيع المشاريع على المقاولين";
   h.style.cssText = "margin:0 0 10px;color:#1B2A4E;font-size:16px";
+  // المخططات الدائرية (دونات) ثم الأعمدة التفصيلية تحتها
+  const donuts = document.createElement("div");
+  donuts.id = "stats-donuts";
   const holder = document.createElement("div");
   holder.id = "stats-bars";
   box.appendChild(h);
+  box.appendChild(donuts);
   box.appendChild(holder);
   const title = view.querySelector(".section-title");
   if (title) view.insertBefore(box, title);
@@ -700,6 +704,7 @@ function buildStatsUI() {
 function renderStats() {
   const holder = $("stats-bars");
   if (!holder) return;
+  renderDonuts();
   // عدد مشاريع كل مقاول
   const counts = {};
   projects.forEach((p) => {
@@ -729,6 +734,123 @@ function renderStats() {
       "<span>النسب من إجمالي المشاريع الموثقة</span>" +
     "</div>" +
     (rows || '<div style="color:#8B6F47;font-size:12.5px">لا توجد مشاريع بعد</div>');
+}
+
+// ========================= المخططات الدائرية (دونات) لتوزيع المشاريع على المقاولين =========================
+// دوائر احترافية بألوان هوية الأمانة: دائرة كبيرة للتوزيع العام + بطاقة دائرية لكل مقاول
+
+const DONUT_COLORS = [
+  "#C9A961", "#8B6F47", "#1B2A4E", "#A89B7E", "#D9A441",
+  "#5C4A30", "#2A3C66", "#B08D57", "#7B2D26", "#4A6B8A",
+];
+
+// عدد مشاريع كل مقاول مرتباً من الأكثر إلى الأقل
+function contractorCounts() {
+  const counts = {};
+  projects.forEach((p) => {
+    const n = String(p.contractorName || "").trim() || "بدون مقاول";
+    counts[n] = (counts[n] || 0) + 1;
+  });
+  return Object.keys(counts)
+    .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, "ar"))
+    .map((k) => ({ name: k, count: counts[k] }));
+}
+
+// قطاع دائري SVG — frac نسبة القوس (0..1) و off بدايته كنسبة من المحيط
+function donutSegment(cx, cy, r, frac, off, color, w) {
+  const C = 2 * Math.PI * r;
+  const len = Math.max(frac * C - 2, 0.8);
+  return (
+    '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + color +
+    '" stroke-width="' + w + '" stroke-dasharray="' + len.toFixed(2) + " " + (C - len).toFixed(2) +
+    '" stroke-dashoffset="' + (-off * C).toFixed(2) +
+    '" transform="rotate(-90 ' + cx + " " + cy + ')"></circle>'
+  );
+}
+
+// دائرة التوزيع العام — قطاع بلون كل مقاول فوق مسار رملي فاتح
+function donutMultiSvg(items, size, w) {
+  const c = size / 2;
+  const r = c - w / 2 - 3;
+  const total = items.reduce((s, it) => s + it.count, 0) || 1;
+  let off = 0;
+  let segs = "";
+  items.forEach((it) => {
+    const frac = it.count / total;
+    segs += donutSegment(c, c, r, frac, off, it.color, w);
+    off += frac;
+  });
+  return (
+    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + " " + size + '">' +
+    '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#F4ECD8" stroke-width="' + w + '"></circle>' +
+    segs + "</svg>"
+  );
+}
+
+// دائرة مقاول واحد — قوس بنسبة مشاريعه من الإجمالي مع أطراف مستديرة
+function donutOneSvg(frac, color, size, w) {
+  const c = size / 2;
+  const r = c - w / 2 - 3;
+  const C = 2 * Math.PI * r;
+  const len = Math.max(frac * C - 1, 0);
+  return (
+    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + " " + size + '">' +
+    '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="#F4ECD8" stroke-width="' + w + '"></circle>' +
+    '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="' + color +
+    '" stroke-width="' + w + '" stroke-linecap="round" stroke-dasharray="' + len.toFixed(2) + " " + (C - len).toFixed(2) +
+    '" transform="rotate(-90 ' + c + " " + c + ')"></circle>' +
+    "</svg>"
+  );
+}
+
+function renderDonuts() {
+  const holder = $("stats-donuts");
+  if (!holder) return;
+  const data = contractorCounts();
+  if (!data.length) { holder.innerHTML = ""; return; }
+  const total = data.reduce((s, d) => s + d.count, 0);
+  const items = data.map((d, i) => ({
+    name: d.name,
+    count: d.count,
+    color: DONUT_COLORS[i % DONUT_COLORS.length],
+    pct: Math.round((d.count / total) * 100),
+  }));
+
+  const legend = items.map((it) =>
+    '<div class="dl-row">' +
+      '<i class="dl-dot" style="background:' + it.color + '"></i>' +
+      '<span class="dl-name" title="' + esc(it.name) + '">' + esc(it.name) + "</span>" +
+      '<span class="dl-count">' + it.count + " مشروع</span>" +
+      '<span class="dl-pct">' + it.pct + "%</span>" +
+    "</div>"
+  ).join("");
+
+  const cards = items.map((it) => {
+    const list = projects.filter((p) => (String(p.contractorName || "").trim() || "بدون مقاول") === it.name);
+    const imgsN = list.reduce((s, p) => s + (p.images ? p.images.length : 0), 0);
+    const tList = tests.filter((t) => String(t.contractorName || "").trim() === it.name);
+    const passN = tList.filter((t) => t.result === "ناجح").length;
+    const failN = tList.filter((t) => t.result === "راسب").length;
+    return (
+      '<div class="donut-card">' +
+        '<div class="donut-ring">' + donutOneSvg(it.pct / 100, it.color, 96, 13) +
+          '<div class="ring-center"><b>' + it.count + "</b><span>مشروع</span></div>" +
+        "</div>" +
+        '<div class="dc-name" title="' + esc(it.name) + '">' + esc(it.name) + "</div>" +
+        '<div class="dc-sub">' + it.pct + "% من المشاريع</div>" +
+        '<div class="dc-chips"><span>الصور: ' + imgsN + '</span><span class="ok">ناجح: ' + passN + '</span><span class="bad">راسب: ' + failN + "</span></div>" +
+      "</div>"
+    );
+  }).join("");
+
+  holder.innerHTML =
+    '<div class="donut-board">' +
+      '<div class="donut-main">' + donutMultiSvg(items, 180, 26) +
+        '<div class="donut-center"><b>' + total + "</b><span>مشروع موثق</span></div>" +
+      "</div>" +
+      '<div class="donut-legend">' + legend + "</div>" +
+    "</div>" +
+    '<div class="donut-cards">' + cards + "</div>";
 }
 
 // جدول إحصائية كل مقاول: المشاريع والصور والاختبارات الناجحة والراسبة
@@ -778,13 +900,22 @@ function renderProjects() {
   resolveImagesIn(grid);
 }
 
-// بطاقة مشروع (تطابق تصميم style.css) — بدون الجهة المالكة وعدد الصور يظهر
+// بطاقة مشروع (تطابق تصميم style.css) — تعرض جميع صور المشروع داخل شريط صور
+// مع تصنيف كل صورة أسفلها، والضغط على أي صورة يفتحها بالحجم الكامل
 function cardHtml(p) {
-  const first = p.images && p.images.length ? p.images[0] : null;
-  const media = first
-    ? '<img alt="صورة المشروع" data-img="' + esc(first.url) + '">'
+  const imgs = p.images || [];
+  const imgCount = imgs.length;
+  const media = imgCount
+    ? '<div class="img-strip">' + imgs.map((im, i) => {
+        const cap = im.label ? esc(im.label) : "صورة " + (i + 1);
+        return (
+          '<figure class="strip-item' + (imgCount === 1 ? " single" : "") + '">' +
+            '<img alt="' + cap + '" data-img="' + esc(im.url) + '" data-label="' + cap + '">' +
+            "<figcaption>" + cap + "</figcaption>" +
+          "</figure>"
+        );
+      }).join("") + "</div>"
     : '<div class="no-img">لا توجد صورة</div>';
-  const imgCount = p.images ? p.images.length : 0;
   return (
     '<div class="card">' +
       '<div class="card-media">' + media + "</div>" +
@@ -823,10 +954,42 @@ function resolveImagesIn(container) {
         img.src = objUrl;
       })
       .catch(() => {
+        const item = img.closest(".strip-item");
+        if (item) { item.innerHTML = '<div class="no-img strip-noimg">تعذر تحميل الصورة</div>'; return; }
         const box = img.closest(".card-media, .rp-photo, .rp-imgframe");
         if (box) box.innerHTML = '<div class="no-img">تعذر تحميل الصورة</div>';
       });
   });
+}
+
+// ========================= عارض الصور بالحجم الكامل =========================
+// يفتح بالضغط على أي صورة داخل شريط صور البطاقات (لوحة المعلومات أو المشاريع)
+
+function ensureLightbox() {
+  if ($("lightbox-overlay")) return;
+  const ov = document.createElement("div");
+  ov.id = "lightbox-overlay";
+  ov.className = "hidden";
+  ov.innerHTML =
+    '<img id="lb-img" alt="عرض الصورة">' +
+    '<div class="lb-label" id="lb-label"></div>' +
+    '<button class="lb-close" id="lb-close">إغلاق</button>';
+  document.body.appendChild(ov);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeLightbox();
+  });
+}
+
+function openLightbox(src, label) {
+  ensureLightbox();
+  $("lb-img").src = src;
+  $("lb-label").textContent = label || "";
+  $("lightbox-overlay").classList.remove("hidden");
+}
+
+function closeLightbox() {
+  const ov = $("lightbox-overlay");
+  if (ov) { ov.classList.add("hidden"); $("lb-img").src = ""; }
 }
 
 // ========================= 5) نافذة إضافة / تعديل مشروع (حتى 5 صور + تصنيف كل صورة) =========================
@@ -1866,6 +2029,17 @@ function bindEvents() {
     if (!p) return;
     if (btn.dataset.act === "edit") openModal("edit", p);
     if (btn.dataset.act === "delete") doDelete(id);
+  });
+
+  // عرض أي صورة من شرائط البطاقات بالحجم الكامل — وإغلاق العارض بالضغط في أي مكان
+  document.addEventListener("click", (ev) => {
+    const im = ev.target.closest(".strip-item img");
+    if (im) {
+      openLightbox(im.getAttribute("src") || im.dataset.img || "", im.dataset.label || "");
+      return;
+    }
+    const ov = $("lightbox-overlay");
+    if (ov && !ov.classList.contains("hidden")) closeLightbox();
   });
 
   // نافذة المشروع
