@@ -1,160 +1,160 @@
-<! DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
-<رأس>
+<head>
   <meta charset="UTF-8">
-  <الاسم الميتا="عرض العرض" المحتوى="العرض=عرض الجهاز، المقياس الأولي=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>وَثِّق — أمانة الأحساء</title>
 
   <!-- الخطوط العربية (Noto Sans Arabic للعناوين + Noto Naskh Arabic للنصوص) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <رابط rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <رابط href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="ورقة الأنماط">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
 
   <!-- التصميم -->
-  <link rel="Stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css">
 
   <!-- أيقونة الموقع = شعار الأمانة -->
-  <link rel="أيقولة" type="image/jpeg" href="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7">
-</رأس>
-<الجسم>
+  <link rel="icon" type="image/jpeg" href="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7">
+</head>
+<body>
 
   <!-- ================= الشاشة الافتتاحية ================= -->
-  <معرف div = "splash">
-    <فئة IMG="logo-img" src="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7" alt="شعار أمانة الأحساء">
-    <H1>وَثِّق</H1>
+  <div id="splash">
+    <img class="logo-img" src="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7" alt="شعار أمانة الأحساء">
+    <h1>وَثِّق</h1>
     <p>منصة توثيق وأرشفة مشاريع أمانة الأحساء</p>
-    <فئة DIV="شريط الرش"><span></span></div>
-  </قسم>
+    <div class="splash-bar"><span></span></div>
+  </div>
 
   <!-- ================= شاشة تسجيل الدخول ================= -->
-  <معرف div = "شاشة تسجيل الدخول" class="مخفي">
-    <فئة div = "بطاقة تسجيل الدخول">
-      <فئة IMG="logo-img" src="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7" alt="شعار أمانة الأحساء">
-      <H1>وَثِّق</H1>
+  <div id="login-screen" class="hidden">
+    <div class="login-card">
+      <img class="logo-img" src="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7" alt="شعار أمانة الأحساء">
+      <h1>وَثِّق</h1>
       <p class="login-sub">منصة توثيق وأرشفة مشاريع أمانة الأحساء</p>
-      <معرف النموذج = "login-form">
+      <form id="login-form">
         <label for="login-email">البريد الإلكتروني</label>
-        <نوع الإدخال="email" id="login-email" مطلوب autocomplete="username" نائب العنصر ="example@alahsa.gov.sa">
+        <input type="email" id="login-email" required autocomplete="username" placeholder="example@alahsa.gov.sa">
         <label for="login-password">كلمة المرور</label>
-        <نوع الإدخال="password" id="login-password" مطلوب autocomplete="current-password" نائب النائب="••••••••">
-        <معرف div = "خطأ تسجيل الدخول" الفئة = "خطأ مخفي" ></div>
-        <نوع الزر="Submission" id="btn-login" class="btn-primary btn-block">تسجيل الدخول</button>
-      </الشكل>
+        <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••">
+        <div id="login-error" class="error-box hidden"></div>
+        <button type="submit" id="btn-login" class="btn-primary btn-block">تسجيل الدخول</button>
+      </form>
       <p class="login-note">الدخول متاح للموظفين المصرّح لهم فقط — بيانات محفوظة سحابياً ومشتركة بين الجميع</p>
-    </قسم>
-  </قسم>
+    </div>
+  </div>
 
   <!-- ================= التطبيق ================= -->
-  <معرف DIV="app" class="مخفي">
+  <div id="app" class="hidden">
 
     <!-- الترويسة -->
-    <معرف الرأس = "الشريط العلوي">
-      <فئة DIV="العلامة التجارية">
-        <فئة IMG="logo-img" src="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7" alt="شعار أمانة الأحساء">
-        <فئة div = "نص العلامة التجارية">
-          <قوي>وَثِّق</قوي>
+    <header id="topbar">
+      <div class="brand">
+        <img class="logo-img" src="https://fra.cloud.appwrite.io/v1/storage/buckets/project-images/files/logo-ahsa/view?project=6b2241c40017e2b61aa7" alt="شعار أمانة الأحساء">
+        <div class="brand-text">
+          <strong>وَثِّق</strong>
           <span>أمانة الأحساء — توثيق المشاريع</span>
-        </قسم>
-      </قسم>
-      <فئة div = "إجراءات الشريط العلوي">
-        <معرف span="sync-indicator" class="sync" title="جاهز"></span>
-        <معرف span="user-name"></span>
-        < زر id="btn-logout" class="btn-ghost">خروج</button>
-      </قسم>
-    </رأس>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="sync-indicator" class="sync" title="جاهز"></span>
+        <span id="user-name"></span>
+        <button id="btn-logout" class="btn-ghost">خروج</button>
+      </div>
+    </header>
 
     <!-- التبويبات -->
-    <معرف الملاحة = "علامات التبويب">
-      <button class="tab activ" data-view="dashboard">لوحة المعلومات</button>
-      < button class="tab" data-view="projects">المشاريع</button>
+    <nav id="tabs">
+      <button class="tab active" data-view="dashboard">لوحة المعلومات</button>
+      <button class="tab" data-view="projects">المشاريع</button>
       <button class="tab" data-view="tests">الاختبارات</button>
-      < button class="tab" data-view="reports">التقارير</button>
-    </ملاحة>
+      <button class="tab" data-view="reports">التقارير</button>
+    </nav>
 
-    <معرف رئيسي = "رئيسي">
+    <main id="main">
 
       <!-- ===== لوحة المعلومات ===== -->
-      <معرف القسم = "view-dashboard" class = "عرض">
-        <فئة DIV="شبكة الإحصائيات">
-          <فئة div = "إجمالي إحصائيات بطاقة الإحصائيات">
-            <فئة span="stat-num" معرف="stat-total">0</span>
-            <فئة span="stat-label">إجمالي المشاريع</span>
-          </قسم>
-          <فئة div = "بطاقة الإحصائيات القط الأخرى">
-            <فئة span="stat-num" معرف="stat-contractors">0</span>
-            <فئة span="stat-label">عدد المقاولين</span>
-          </قسم>
-          <فئة DIV="بطاقة الإحصائيات-كهرباء القط">
-            <فئة span="stat-num" معرف="stat-images">0</span>
-            <فئة span="stat-label">إجمالي الصور</span>
-          </قسم>
-          <فئة div = "بطاقة الإحصائيات - الذهب الذهبي">
-            <فئة span="stat-num" معرف="stat-tests-total" >0</span>
-            <فئة span="stat-label">إجمالي الاختبارات</span>
-          </قسم>
-          <فئة div = "بطاقة إحصائي-stat-pass">
-            <فئة span="stat-num" id="stat-tests-pass">0</span>
-            <فئة span="stat-label">اختبارات ناجحة</span>
-          </قسم>
-          <فئة DIV="بطاقة الإحصائي-stat-fail">
-            <فئة span="stat-num" id="stat-tests-fail">0</span>
-            <فئة span="stat-label">اختبارات راسبة</span>
-          </قسم>
-        </قسم>
+      <section id="view-dashboard" class="view">
+        <div class="stats-grid">
+          <div class="stat-card stat-total">
+            <span class="stat-num" id="stat-total">0</span>
+            <span class="stat-label">إجمالي المشاريع</span>
+          </div>
+          <div class="stat-card cat-other">
+            <span class="stat-num" id="stat-contractors">0</span>
+            <span class="stat-label">عدد المقاولين</span>
+          </div>
+          <div class="stat-card cat-electricity">
+            <span class="stat-num" id="stat-images">0</span>
+            <span class="stat-label">إجمالي الصور</span>
+          </div>
+          <div class="stat-card stat-gold">
+            <span class="stat-num" id="stat-tests-total">0</span>
+            <span class="stat-label">إجمالي الاختبارات</span>
+          </div>
+          <div class="stat-card stat-pass">
+            <span class="stat-num" id="stat-tests-pass">0</span>
+            <span class="stat-label">اختبارات ناجحة</span>
+          </div>
+          <div class="stat-card stat-fail">
+            <span class="stat-num" id="stat-tests-fail">0</span>
+            <span class="stat-label">اختبارات راسبة</span>
+          </div>
+        </div>
         <h2 class="section-title">إحصائيات المقاولين بالمشاريع والاختبارات</h2>
-        <معرف DIV="المقاولون-إحصائيات"></DIV>
-        <فئة h2="عنوان-القسم">أحدث المشاريع</h2>
-        <معرف DIV=فئة "recent-grid" = "Cards-Grid"></div>
-      </قسم>
+        <div id="contractors-stats"></div>
+        <h2 class="section-title">أحدث المشاريع</h2>
+        <div id="recent-grid" class="cards-grid"></div>
+      </section>
 
       <!-- ===== المشاريع ===== -->
-      <معرف القسم = "view-projects" class="view hidden">
-        <فئة DIV="شريط الأدوات">
-          <نوع input="search" id="search-input" نائب ="ابحث باسم المقاول أو باسم المشروع...">
-          < زر id="btn-add" class="btn-primary">+ إضافة مشروع</button>
-        </قسم>
-        <معرف DIV=فئة "Projects-Grid"="Cards-Grid"></div>
-        <معرف div = فئة "حالة فارغة" = "مخفي فارغ">
+      <section id="view-projects" class="view hidden">
+        <div class="toolbar">
+          <input type="search" id="search-input" placeholder="ابحث باسم المقاول أو باسم المشروع...">
+          <button id="btn-add" class="btn-primary">+ إضافة مشروع</button>
+        </div>
+        <div id="projects-grid" class="cards-grid"></div>
+        <div id="empty-state" class="empty hidden">
           <p>لا توجد مشاريع مطابقة — أضف أول مشروع بزر «إضافة مشروع»</p>
-        </قسم>
-      </قسم>
+        </div>
+      </section>
 
       <!-- ===== الاختبارات ===== -->
-      <معرف القسم = "اختبارات العرض" الفئة = "العرض المخفي">
-        <فئة H2="عنوان-القسم">اختبارات المقاولين</H2>
-        <فئة div = "شريط أدوات الاختبارات">
-          <فئة div = "tests-input">
+      <section id="view-tests" class="view hidden">
+        <h2 class="section-title">اختبارات المقاولين</h2>
+        <div class="tests-toolbar">
+          <div class="tests-input">
             <label for="tests-contractor">اسم المقاول</label>
-            <نوع الإدخال="text" id="tests-contractor" list="contractors-dl" نائب العنصر ="اكتب أو اختر اسم المقاول" autocomplete="إيقاف">
-            <معرف datalist="contractors-dl"></datalist>
-          </قسم>
-          < button id="btn-contractor-report" class="btn-primary">تقرير شامل للمقاول — طباعة / PDF</button>
-        </قسم>
-        <فئة div = "stats-grid tests-stats">
-          <فئة div = "إجمالي إحصائيات بطاقة الإحصائيات">
-            <فئة span="stat-num" معرف="tests-total">0</span>
-            <فئة span="stat-label">إجمالي الاختبارات</span>
-          </قسم>
-          <فئة div = "بطاقة إحصائي-stat-pass">
-            <فئة span="stat-num" معرف="tests-pass">0</span>
-            <فئة span="stat-label">اختبارات ناجحة</span>
-          </قسم>
-          <فئة DIV="بطاقة الإحصائي-stat-fail">
-            <فئة span="stat-num" id="tests-fail">0</span>
-            <فئة span="stat-label">اختبارات راسبة</span>
-          </قسم>
-        </قسم>
-        <معرف النموذج = "نموذج الاختبار">
-          <فئة div = "شبكة نموذج الاختبار">
-            <نوع الإدخال="text" id="t-name" نائب="اسم الاختبار *" مطلوب>
-            <اختر معرف="t-result">
-              <قيمة الخيار="ناجح">ناجح</خيار>
-              <قيمة الخيار="راسب">راسب</خيار>
-            </اختر>
-            <نوع الإدخال="تاريخ" معرف="t-date" title="تاريخ الاختبار">
-            <نوع الإدخال="text" id="t-notes" نائب ="ملاحظات (اختياري)">
-            <نوع الزر="أرسل" معرف="t-save" الفئة="btn-primary" >+ إضافة الاختبار</button>
-            <نوع الزر="button" id="btn-test-cancel-edit" class="btn-ghost hidden">إلغاء التعديل</button>
+            <input type="text" id="tests-contractor" list="contractors-dl" placeholder="اكتب أو اختر اسم المقاول" autocomplete="off">
+            <datalist id="contractors-dl"></datalist>
+          </div>
+          <button id="btn-contractor-report" class="btn-primary">تقرير شامل للمقاول — طباعة / PDF</button>
+        </div>
+        <div class="stats-grid tests-stats">
+          <div class="stat-card stat-total">
+            <span class="stat-num" id="tests-total">0</span>
+            <span class="stat-label">إجمالي الاختبارات</span>
+          </div>
+          <div class="stat-card stat-pass">
+            <span class="stat-num" id="tests-pass">0</span>
+            <span class="stat-label">اختبارات ناجحة</span>
+          </div>
+          <div class="stat-card stat-fail">
+            <span class="stat-num" id="tests-fail">0</span>
+            <span class="stat-label">اختبارات راسبة</span>
+          </div>
+        </div>
+        <form id="test-form">
+          <div class="test-form-grid">
+            <input type="text" id="t-name" placeholder="اسم الاختبار *" required>
+            <select id="t-result">
+              <option value="ناجح">ناجح</option>
+              <option value="راسب">راسب</option>
+            </select>
+            <input type="date" id="t-date" title="تاريخ الاختبار">
+            <input type="text" id="t-notes" placeholder="ملاحظات (اختياري)">
+            <button type="submit" id="t-save" class="btn-primary">+ إضافة الاختبار</button>
+            <button type="button" id="btn-test-cancel-edit" class="btn-ghost hidden">إلغاء التعديل</button>
           </div>
           <div id="tests-error" class="error-box hidden"></div>
         </form>
@@ -198,60 +198,60 @@
         <div id="report-preview" class="report-pages hidden"></div>
       </section>
 
-    </رئيسي>
-  </قسم>
+    </main>
+  </div>
 
   <!-- ================= نافذة إضافة / تعديل مشروع ================= -->
-  <معرف div = فئة "التراكب المودالي" = "التراكب المخفي">
-    <فئة div = "modal">
-      < h3 id="modal-title">إضافة مشروع</h3>
+  <div id="modal-overlay" class="overlay hidden">
+    <div class="modal">
+      <h3 id="modal-title">إضافة مشروع</h3>
       <form id="project-form">
         <label>صور المشروع (حتى 5 صور)</label>
-        <فئة div="رفع-صف">
-          <نوع الزر="button" id="f-pick-btn" class="btn-ghost">اختيار من المعرض</button>
-          <نوع الزر="button" id="f-camera-btn" class="btn-ghost">تصوير مباشر بالكاميرا</button>
-        </قسم>
-        <نوع الإدخال="ملف" معرف="f-file" accept="image/*" عدة فئات="مخفي بصريا">
-        <نوع الإدخال="ملف" معرف="f-camera" accept="image/*" capture="البيئة" class="مخفي بصريا">
+        <div class="upload-row">
+          <button type="button" id="f-pick-btn" class="btn-ghost">اختيار من المعرض</button>
+          <button type="button" id="f-camera-btn" class="btn-ghost">تصوير مباشر بالكاميرا</button>
+        </div>
+        <input type="file" id="f-file" accept="image/*" multiple class="visually-hidden">
+        <input type="file" id="f-camera" accept="image/*" capture="environment" class="visually-hidden">
         <p class="upload-hint">بعد الاختيار أو التصوير تظهر الصور أدناه — اكتب تصنيفاً لكل صورة (اختياري)</p>
-        <معرف DIV="F-images-list"></div>
+        <div id="f-images-list"></div>
         <label for="f-projectName">اسم المشروع *</label>
-        <نوع الإدخال = "text" id = "f-projectName" مطلوب>
+        <input type="text" id="f-projectName" required>
         <label for="f-contractor">المقاول</label>
-        <نوع الإدخال="text" id="f-contractor">
+        <input type="text" id="f-contractor">
         <label for="f-location">الموقع</label>
-        <نوع الإدخال="text" id="f-location">
+        <input type="text" id="f-location">
         <label for="f-date">تاريخ المشروع</label>
-        <نوع الإدخال="تاريخ" معرف="تاريخ F">
+        <input type="date" id="f-date">
         <label for="f-notes">الملاحظات</label>
-        <معرف TextArea = "f-notes" rows="3"></textarea>
-        <معرف div = "f-error" class="error-box hidden" ></div>
-        <فئة div = "الإجراءات النمطية">
-          <نوع الزر = "button" id = "f-cancel" class = "btn-ghost">إلغاء</button>
-          <نوع الزر = "أرسل" معرف = "f-save" الفئة = "btn-primary" >حفظ</button>
-        </قسم>
-      </الشكل>
-    </قسم>
-  </قسم>
+        <textarea id="f-notes" rows="3"></textarea>
+        <div id="f-error" class="error-box hidden"></div>
+        <div class="modal-actions">
+          <button type="button" id="f-cancel" class="btn-ghost">إلغاء</button>
+          <button type="submit" id="f-save" class="btn-primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ================= نافذة تأكيد الحذف ================= -->
-  <معرف div = فئة "تأكيد-تراكب" = "التراكب المخفي">
-    <فئة div = "مودال مودال-صغير">
+  <div id="confirm-overlay" class="overlay hidden">
+    <div class="modal modal-small">
       <h3>تأكيد الحذف</h3>
       <p id="confirm-text"></p>
-      <فئة div = "الإجراءات النمطية">
-        < زر id="confirm-no" class="btn-ghost">إلغاء</button>
-        <زر id="confirm-yes" class="btn-danger">حذف نهائي</button>
-      </قسم>
-    </قسم>
-  </قسم>
+      <div class="modal-actions">
+        <button id="confirm-no" class="btn-ghost">إلغاء</button>
+        <button id="confirm-yes" class="btn-danger">حذف نهائي</button>
+      </div>
+    </div>
+  </div>
 
   <!-- رسالة إشعار عائمة -->
-  <معرف DIV="toast" class="مخفي"></div>
+  <div id="toast" class="hidden"></div>
 
   <!-- مكتبة الاتصال بالسحابة (Appwrite) -->
   <script src="https://cdn.jsdelivr.net/npm/appwrite@30.1.0/dist/iife/sdk.js"></script>
   <!-- منطق التطبيق -->
   <script src="script.js"></script>
-</الجسم>
-</HTML>
+</body>
+</html>
