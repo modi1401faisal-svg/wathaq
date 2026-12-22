@@ -1068,3 +1068,143 @@ textarea { resize: vertical; }
   .donut-center b { font-size: 24px; }
   .donut-board { justify-content: center; }
 }
+
+/* ========================= الموقع الجغرافي للمشروع (خريطة + واتساب) ========================= */
+
+/* نافذة الخريطة فوق نافذة المشروع (تُفتح منها) */
+#map-overlay { z-index: 130; }
+.modal-map { max-width: 640px; }
+.map-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.map-head h3 { margin: 0; }
+#map-search-row { display: flex; gap: 8px; margin: 12px 0 6px; }
+#map-search-row #map-search { flex: 1; margin: 0; }
+#map-results {
+  border: 1px solid var(--earth-pale);
+  border-radius: 10px;
+  background: var(--white);
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.map-result-item {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: 10px 12px;
+  background: var(--white);
+  border: 0;
+  border-bottom: 1px solid var(--earth-pale);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--navy-dark);
+  line-height: 1.5;
+}
+.map-result-item:last-child { border-bottom: 0; }
+.map-result-item:hover { background: var(--cream); }
+.map-searching { padding: 10px 12px; font-size: 13px; color: var(--earth-dark); }
+
+#map-picker {
+  height: 42vh;
+  min-height: 250px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--earth-pale);
+  background: #E9E4D8;
+}
+.map-tools { display: flex; gap: 10px; margin: 10px 0 0; flex-wrap: wrap; }
+.map-tools .btn-ghost { flex: 1 1 160px; }
+
+/* سطر حالة الإحداثيات (في النافذة ونموذج المشروع) */
+.geo-status {
+  font-size: 12.5px;
+  color: #8B6F47;
+  background: #F6F0E2;
+  border: 1px dashed #D8C79B;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-top: 10px;
+  word-break: break-all;
+  line-height: 1.6;
+}
+
+/* قسم الموقع داخل نموذج المشروع */
+.geo-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.geo-row .btn-gold { flex: 1 1 220px; padding: 9px 16px; font-size: 13.5px; }
+.geo-preview {
+  margin-top: 10px;
+  border: 1px solid var(--earth-pale);
+  border-radius: 10px;
+  overflow: hidden;
+  height: 190px;
+  background: #E9E4D8;
+}
+.geo-preview iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+/* الدبوس الذهبي على الخريطة (هوية الأمانة) */
+.wa-pin .wa-pin-dot {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--gold);
+  border: 2.5px solid var(--navy);
+  box-shadow: 0 3px 8px rgba(27, 42, 78, .45);
+}
+
+/* زر واتساب الأخضر (بطاقة المشروع ونافذة الخريطة) */
+.icon-btn.wa-btn {
+  background: #25D366;
+  color: #FFFFFF;
+  border-color: #1DA851;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.icon-btn.wa-btn:hover { border-color: #128C7E; }
+.btn-wa {
+  background: #25D366;
+  color: #FFFFFF;
+  border: none;
+  padding: 10px 22px;
+  font-weight: 700;
+  flex: 1 1 200px;
+  cursor: pointer;
+  font-family: 'Noto Sans Arabic';
+  border-radius: 8px;
+}
+.btn-wa:hover { background: #1DA851; }
+.card-actions.geo-actions { margin-top: 8px; }
+
+/* ========================= التعبئة التلقائية المخصصة (قائمة الاقتراحات — تعمل على الجوال) ========================= */
+.ac-list {
+  position: fixed;
+  z-index: 1500;
+  background: var(--white);
+  border: 1px solid var(--earth-pale);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(27, 42, 78, .22);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ac-item {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: 11px 14px;
+  background: var(--white);
+  border: 0;
+  border-bottom: 1px solid #EFE7D2;
+  cursor: pointer;
+  font-family: 'Noto Sans Arabic';
+  font-size: 14px;
+  color: var(--navy-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 42px;
+}
+.ac-item:last-child { border-bottom: 0; }
+.ac-item.active, .ac-item:hover { background: #F6F0E2; color: var(--navy); }
+.ac-none { padding: 10px 14px; font-size: 13px; color: var(--earth-dark); }
