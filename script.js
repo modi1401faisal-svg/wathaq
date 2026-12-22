@@ -637,6 +637,7 @@ async function refreshData(silent) {
     renderDashboard();
     renderProjects();
     renderTests();
+    renderReportsAnalytics();
     refreshContractorInputs();
   } catch (e) {
     if (e.code === "user_session_not_found") { showLoginAgain(); return; }
@@ -947,6 +948,8 @@ function cardHtml(p) {
   const imgCount = imgs.length;
   // هل للمشروع موقع جغرافي محفوظ؟ (تظهر حينها أزرار واتساب والخريطة)
   const hasGeo = !!(p.latitude && p.longitude);
+  // نص الملاحظة المحفوظ — يظهر دائماً في البطاقة حتى لو فارغاً (حتى يعرف الموظف أين تُكتب)
+  const notesText = String(p.notes || "").trim();
   const media = imgCount
     ? '<div class="img-strip">' + imgs.map((im, i) => {
         const cap = im.label ? esc(im.label) : "صورة " + (i + 1);
@@ -971,6 +974,16 @@ function cardHtml(p) {
           '<div class="meta-row"><span class="meta-k">الموقع:</span><span class="meta-v">' + (esc(p.location) || "—") + "</span></div>" +
           '<div class="meta-row"><span class="meta-k">التاريخ:</span><span class="meta-v">' + (esc(p.projectDate) || "—") + "</span></div>" +
           '<div class="meta-row"><span class="meta-k">الصور:</span><span class="meta-v">' + (imgCount ? imgCount + (imgCount === 1 ? " صورة" : " صور") : "—") + "</span></div>" +
+        "</div>" +
+        // صندوق الملاحظات المحفوظ — يظهر في كل بطاقة (لوحة المعلومات + صفحة المشاريع)
+        // ويحافظ على فواصل الأسطر كما كُتبت في النموذج
+        '<div class="card-notes' + (notesText ? "" : " cn-empty") + '">' +
+          '<span class="cn-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6m4 18H6V4h7v5h5v11zM8 12h8v1.5H8V12zm0 3h8V16.5H8V15zm0 3h5V19.5H8V18z"/></svg>' +
+          "</span>" +
+          '<span class="cn-body"><b>الملاحظات:</b>' +
+            (notesText ? '<span class="cn-text">' + esc(notesText) + "</span>" : '<span class="cn-none">لا توجد ملاحظات</span>') +
+          "</span>" +
         "</div>" +
         '<div class="card-actions">' +
           '<button class="icon-btn" data-act="edit" data-id="' + p.id + '">تعديل</button>' +
@@ -1620,6 +1633,133 @@ async function doDelete(id) {
   });
 }
 
+// ========================= 6-د) تحليلات الملاحظات (رسم بياني + سجل) =========================
+// تظهر في صفحة التقارير مباشرة وتتجدد مع نطاق التقرير (المقاول + الفترة) وبعد كل حفظ أو حذف
+// وتضاف تلقائياً صفحة تحليل ملاحظات إلى التقرير المطبوع/PDF إن وجدت ملاحظات ضمن النطاق
+
+// تجميع المشاريع التي بها ملاحظات حسب الموقع — من الأكثر تكراراً إلى الأقل
+function notesByLocation(list) {
+  const groups = {};
+  list.forEach((p) => {
+    const note = String(p.notes || "").trim();
+    if (!note) return;
+    const loc = String(p.location || "").trim() || "موقع غير محدد";
+    if (!groups[loc]) groups[loc] = { location: loc, count: 0, items: [] };
+    groups[loc].count++;
+    groups[loc].items.push(p);
+  });
+  return Object.keys(groups)
+    .sort((a, b) => groups[b].count - groups[a].count || a.localeCompare(b, "ar"))
+    .map((k) => groups[k]);
+}
+
+// صفوف الرسم البياني (أعمدة أفقية بألوان الهوية): أكثر المواقع تكراراً للملاحظات
+// تحت كل موقع تظهر بطاقات باسم المشروع واسم المقاول صاحب الملاحظة
+function notesChartRows(list) {
+  const groups = notesByLocation(list);
+  const totalNotes = groups.reduce((s, g) => s + g.count, 0);
+  if (!totalNotes) {
+    return (
+      '<div class="na-empty">لا توجد ملاحظات مسجلة ضمن النطاق المحدد بعد — ' +
+      "تُكتب الملاحظات من نافذة إضافة أو تعديل المشروع في حقل «الملاحظات»، وهنا تتجمع إحصائياتها تلقائياً</div>"
+    );
+  }
+  const maxCount = groups[0].count;
+  return groups.slice(0, 8).map((g, gi) => {
+    const widthPct = Math.round((g.count / maxCount) * 100);
+    const sharePct = Math.round((g.count / totalNotes) * 100);
+    const shown = g.items.slice(0, 3);
+    const extra = g.items.length - shown.length;
+    const chips = shown.map((p) =>
+      '<span class="na-chip">' +
+        "<b>" + (p.projectName || "مشروع بدون اسم") + "</b>" +
+        '<i>' + (p.contractorName ? "المقاول: " + p.contractorName : "بدون مقاول") + "</i>" +
+      "</span>"
+    ).join("") +
+    (extra > 0 ? '<span class="na-chip more">+ ' + extra + (extra === 1 ? " مشروع آخر" : " مشاريع أخرى") + "</span>" : "");
+    return (
+      '<div class="na-row">' +
+        '<div class="na-row-head">' +
+          '<span class="na-rank' + (gi === 0 ? " r1" : "") + '">' + (gi + 1) + "</span>" +
+          '<span class="na-loc" title="' + esc(g.location) + '">' + esc(g.location) + "</span>" +
+          '<div class="na-track"><i class="na-fill" style="width:' + widthPct + '%"></i></div>' +
+          '<b class="na-count">' + g.count + (g.count === 1 ? " ملاحظة" : " ملاحظات") +
+            ' <span>(' + sharePct + "%)</span></b>" +
+        "</div>" +
+        '<div class="na-chips">' + chips + "</div>" +
+      "</div>"
+    );
+  }).join("") +
+  '<div class="na-foot">إجمالي الملاحظات: ' + totalNotes + " — عدد المواقع: " + groups.length +
+    " — الترتيب من الأكثر تكراراً إلى الأقل</div>";
+}
+
+// بطاقة الرسم البياني الكاملة (لصفحة التقارير الحية)
+function renderNotesChartCard(list) {
+  const totalNotes = list.filter((p) => String(p.notes || "").trim()).length;
+  return (
+    '<div class="na-card">' +
+      '<div class="na-head">' +
+        '<div class="na-badge" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg>' +
+        "</div>" +
+        "<div>" +
+          '<h3 class="na-title">تحليل الملاحظات — أكثر المواقع تكراراً</h3>' +
+          '<div class="na-sub">توزيع الملاحظات المسجلة على مواقع المشاريع مع اسم المقاول واسم المشروع</div>' +
+        "</div>" +
+        '<div class="na-total"><b>' + totalNotes + "</b><span>" + (totalNotes === 1 ? "ملاحظة" : "ملاحظات") + "</span></div>" +
+      "</div>" +
+      '<div class="na-chart">' + notesChartRows(list) + "</div>" +
+    "</div>"
+  );
+}
+
+// بطاقة سجل الملاحظات ضمن نطاق التقرير (جدول حي)
+function renderNotesTableCard(list) {
+  const notesList = list.filter((p) => String(p.notes || "").trim());
+  if (!notesList.length) return "";
+  const rows = notesList.map((p, i) => {
+    return (
+      "<tr>" +
+        "<td>" + (i + 1) + "</td>" +
+        "<td>" + esc(p.projectName || "—") + "</td>" +
+        "<td>" + (esc(p.contractorName) || "—") + "</td>" +
+        "<td>" + (esc(p.location) || "—") + "</td>" +
+        "<td>" + (esc(p.projectDate) || "—") + "</td>" +
+        '<td class="na-note-text">' + esc(String(p.notes || "").trim()) + "</td>" +
+      "</tr>"
+    );
+  }).join("");
+  return (
+    '<div class="na-card">' +
+      '<div class="na-head">' +
+        '<div class="na-badge" aria-hidden="true">' +
+          '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6m4 18H6V4h7v5h5v11z"/></svg>' +
+        "</div>" +
+        "<div>" +
+          '<h3 class="na-title">سجل الملاحظات ضمن نطاق التقرير</h3>' +
+          '<div class="na-sub">جميع المشاريع التي تحمل ملاحظات — مع اسم المقاول والموقع والتاريخ</div>' +
+        "</div>" +
+        '<div class="na-total"><b>' + notesList.length + "</b><span>سجل</span></div>" +
+      "</div>" +
+      '<div class="na-table-wrap">' +
+      '<table class="na-table">' +
+        "<thead><tr><th>م</th><th>اسم المشروع</th><th>المقاول</th><th>الموقع</th><th>التاريخ</th><th>الملاحظات</th></tr></thead>" +
+        "<tbody>" + rows + "</tbody>" +
+      "</table>" +
+      "</div>" +
+    "</div>"
+  );
+}
+
+// عرض التحليلات الحية في صفحة التقارير — تُستدعى عند فتح التبويب وبعد كل تغيير
+function renderReportsAnalytics() {
+  const holder = $("reports-analytics");
+  if (!holder) return;
+  const list = reportList();
+  holder.innerHTML = renderNotesChartCard(list) + renderNotesTableCard(list);
+}
+
 // ========================= 7) التقارير =========================
 
 function todayAr() {
@@ -1704,6 +1844,7 @@ function rpCover(title, subtitle, author, list, withImages) {
     ["إجمالي المشاريع:", String(list.length)],
     ["عدد المقاولين:", String(groups.length)],
     ["إجمالي الصور:", String(totalImgs)],
+    ["مشاريع بها ملاحظات:", String(list.filter((p) => String(p.notes || "").trim()).length)],
     ["الاختبارات:", "ناجحة " + passN + " — راسبة " + failN],
   ];
   if (withImages) rows.push(["نوع التقرير:", "شامل بالصور — صفحة لكل مقاول"]);
@@ -1931,6 +2072,53 @@ function buildReport() {
     });
   }
 
+  // ===== صفحة (أو صفحات) تحليل الملاحظات: الرسم البياني + سجل الملاحظات =====
+  // تضاف تلقائياً في نهاية التقرير فقط عند وجود ملاحظات ضمن النطاق
+  // وإذا كان عدد الملاحظات صغيراً (12 أو أقل) تُدمج مع الجدول في صفحة واحدة متوازنة
+  const notesList = list.filter((p) => String(p.notes || "").trim());
+  if (notesList.length) {
+    const chartPart =
+      '<div class="rp-sec-title">تحليل الملاحظات — أكثر المواقع تكراراً</div>' +
+      '<div class="na-card na-print">' + notesChartRows(list) + "</div>";
+    const PER_N = 12;
+    const printNotesTable = function (slice, startIdx) {
+      const nRows = slice.map((p, i) => {
+        return (
+          "<tr>" +
+            "<td>" + (startIdx + i + 1) + "</td>" +
+            "<td>" + esc(p.projectName || "—") + "</td>" +
+            "<td>" + (esc(p.contractorName) || "—") + "</td>" +
+            "<td>" + (esc(p.location) || "—") + "</td>" +
+            "<td>" + (esc(p.projectDate) || "—") + "</td>" +
+            "<td>" + esc(String(p.notes || "").trim()) + "</td>" +
+          "</tr>"
+        );
+      }).join("");
+      return (
+        '<table class="rp-table">' +
+          "<thead><tr><th>م</th><th>اسم المشروع</th><th>المقاول</th><th>الموقع</th><th>التاريخ</th><th>الملاحظات</th></tr></thead>" +
+          "<tbody>" + nRows + "</tbody>" +
+        "</table>"
+      );
+    };
+    if (notesList.length <= PER_N) {
+      bodies.push(
+        chartPart +
+        '<div class="rp-sec-title" style="margin-top:16px">سجل الملاحظات ضمن النطاق (' + notesList.length + ")</div>" +
+        printNotesTable(notesList, 0)
+      );
+    } else {
+      bodies.push(chartPart);
+      for (let ni = 0; ni < notesList.length; ni += PER_N) {
+        const slice = notesList.slice(ni, ni + PER_N);
+        bodies.push(
+          '<div class="rp-sec-title">سجل الملاحظات (' + (ni + 1) + " — " + (ni + slice.length) + ")</div>" +
+          printNotesTable(slice, ni)
+        );
+      }
+    }
+  }
+
   const promises = [];
   const totalPages = bodies.length + 1;
   let html = rpCover(title, subtitle, author, list, withImages);
@@ -2018,7 +2206,9 @@ function toDataUrl(url) {
 }
 
 // إعادة بناء معاينة التقرير بعد أي تعديل أو حذف (إن كانت المعاينة مفتوحة)
+// مع تجديد تحليلات الملاحظات الحية دائماً (حتى بدون معاينة مفتوحة)
 async function refreshReportIfOpen() {
+  renderReportsAnalytics();
   const holder = $("report-preview");
   if (!holder || holder.classList.contains("hidden")) return;
   if (!reportList().length && !reportTests().length) {
@@ -2812,6 +3002,8 @@ function bindEvents() {
       ["dashboard", "projects", "tests", "reports"].forEach((name) => {
         $("view-" + name).classList.toggle("hidden", name !== v);
       });
+      // تحليلات الملاحظات في صفحة التقارير تتجدد عند كل فتح للتبويب
+      if (v === "reports") renderReportsAnalytics();
     });
   });
 
@@ -2922,9 +3114,9 @@ function bindEvents() {
   $("btn-report-preview").addEventListener("click", previewReport);
   $("btn-report-print").addEventListener("click", printReport);
   $("btn-report-word").addEventListener("click", exportWord);
-  $("report-contractor").addEventListener("change", () => refreshReportIfOpen());
-  $("report-from").addEventListener("change", () => refreshReportIfOpen());
-  $("report-to").addEventListener("change", () => refreshReportIfOpen());
+  $("report-contractor").addEventListener("change", () => { refreshReportIfOpen(); renderReportsAnalytics(); });
+  $("report-from").addEventListener("change", () => { refreshReportIfOpen(); renderReportsAnalytics(); });
+  $("report-to").addEventListener("change", () => { refreshReportIfOpen(); renderReportsAnalytics(); });
 
   // الاختبارات
   $("test-form").addEventListener("submit", addTest);
