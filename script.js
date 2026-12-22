@@ -632,6 +632,13 @@ function refreshContractorInputs() {
   const names = contractorOptions();
   const dl = $("contractors-dl");
   if (dl) dl.innerHTML = names.map((n) => '<option value="' + esc(n) + '"></option>').join("");
+  // قائمة اقتراح أسماء المشاريع لنافذة إضافة المشروع (تعبئة تلقائية)
+  const pdl = $("project-names-dl");
+  if (pdl) {
+    const pset = {};
+    projects.forEach((p) => { const n = String(p.projectName || "").trim(); if (n) pset[n] = true; });
+    pdl.innerHTML = Object.keys(pset).sort((a, b) => a.localeCompare(b, "ar")).map((n) => '<option value="' + esc(n) + '"></option>').join("");
+  }
   const sel = $("report-contractor");
   if (sel) {
     const cur = sel.value || "all";
@@ -1161,7 +1168,8 @@ async function saveProject(ev) {
       contractorName: $("f-contractor").value.trim(),
       location: $("f-location").value.trim(),
       notes: $("f-notes").value.trim(),
-      enteredBy: (currentUser && (currentUser.name || currentUser.email)) || "",
+      // اسم من قام بإضافة المشروع — يُثبّت عند الإنشاء ولا يتغير عند التعديل
+      enteredBy: editingId ? ((editing && editing.enteredBy) || "") : ((currentUser && (currentUser.name || currentUser.email)) || ""),
       images: JSON.stringify(finalImages),
     };
     if (first) { data.imageUrl = first.url; data.fileName = first.fileName; }
@@ -1442,6 +1450,7 @@ function buildReport() {
             "<td>" + (esc(p.contractorName) || "—") + "</td>" +
             "<td>" + (esc(p.location) || "—") + "</td>" +
             "<td>" + (esc(p.projectDate) || "—") + "</td>" +
+            "<td>" + (esc(p.enteredBy) || "—") + "</td>" +
             "<td>" + (esc(p.notes) || "—") + "</td>" +
           "</tr>"
         );
@@ -1449,8 +1458,8 @@ function buildReport() {
       bodies.push(
         '<div class="rp-sec-title">التقرير التفصيلي للمشاريع (' + (pi * PER + 1) + " — " + (pi * PER + slice.length) + ")</div>" +
         '<table class="rp-table">' +
-          "<thead><tr><th>م</th><th>اسم المشروع</th><th>المقاول</th><th>الموقع</th><th>التاريخ</th><th>الملاحظات</th></tr></thead>" +
-          "<tbody>" + (rows || '<tr><td colspan="6">لا توجد مشاريع</td></tr>') + "</tbody>" +
+          "<thead><tr><th>م</th><th>اسم المشروع</th><th>المقاول</th><th>الموقع</th><th>التاريخ</th><th>أدخله</th><th>الملاحظات</th></tr></thead>" +
+          "<tbody>" + (rows || '<tr><td colspan="7">لا توجد مشاريع</td></tr>') + "</tbody>" +
         "</table>"
       );
     }
@@ -1653,7 +1662,7 @@ async function printReport() {
       // إيماءة اللمس أثناء تجهيز التقرير، لذلك نظهر زر طباعة مباشراً
       // يُضغط بلمسة حقيقية = مضمون العمل 100% على كل المتصفحات
       showPrintBar();
-      toast("تم تجهيز التقرير — اضغط زر «طباعة / PDF» أسفل الشاشة");
+      toast("تم تجهيز التقرير — صدّره PDF أو اطبع من الشريط أسفل الشاشة");
     } else {
       // اللابتوب: طباعة مباشرة كما في السابق
       setTimeout(() => window.print(), 350);
@@ -1671,7 +1680,7 @@ function isMobileDevice() {
          ((navigator.maxTouchPoints || 0) > 1 && /Safari/i.test(navigator.userAgent));
 }
 
-// شريط الطباعة للجوال: زر يستدعي الطباعة مباشرة بإيماءة المستخدم
+// شريط الطباعة للجوال: زر تصدير PDF مباشر + زر طباعة، كلاهما بإيماءة المستخدم
 function showPrintBar() {
   let bar = $("print-bar");
   if (!bar) {
@@ -1684,21 +1693,26 @@ function showPrintBar() {
         "border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(27,42,78,.45);font-size:13.5px}" +
         "#print-bar .pb-text{flex:1;line-height:1.7}" +
         "#print-bar .pb-text b{color:#C9A961}" +
-        "#print-bar #btn-print-now{flex-shrink:0;border:none;cursor:pointer;background:#C9A961;color:#1B2A4E;" +
+        "#print-bar #btn-pdf-now{flex-shrink:0;border:none;cursor:pointer;background:#C9A961;color:#1B2A4E;" +
         "font-weight:bold;font-family:inherit;font-size:14.5px;padding:12px 22px;border-radius:10px}" +
+        "#print-bar #btn-print-now{flex-shrink:0;border:1.5px solid #C9A961;cursor:pointer;background:transparent;color:#FAF5E9;" +
+        "font-weight:bold;font-family:inherit;font-size:14.5px;padding:11px 20px;border-radius:10px}" +
         "#print-bar .pb-close{flex-shrink:0;background:transparent;color:#FAF5E9;border:none;font-size:17px;" +
         "cursor:pointer;padding:4px 6px;line-height:1;font-family:inherit}" +
-        "@media (max-width:480px){#print-bar{flex-wrap:wrap}#print-bar #btn-print-now{flex:1 1 100%;order:3}}" +
+        "@media (max-width:480px){#print-bar{flex-wrap:wrap}#print-bar #btn-pdf-now{flex:1 1 100%;order:3}" +
+        "#print-bar #btn-print-now{flex:1 1 100%;order:4}}" +
         "@media print{#print-bar{display:none !important}}";
       document.head.appendChild(st);
     }
     bar = document.createElement("div");
     bar.id = "print-bar";
     bar.innerHTML =
-      '<div class="pb-text"><b>التقرير جاهز للطباعة</b> — ستفتح لوحة الطباعة، اختر طابعة أو «حفظ كـ PDF»</div>' +
-      '<button type="button" id="btn-print-now">طباعة / PDF</button>' +
+      '<div class="pb-text"><b>التقرير جاهز</b> — صدّره ملف PDF مباشرة أو افتح لوحة الطباعة</div>' +
+      '<button type="button" id="btn-pdf-now">تصدير PDF</button>' +
+      '<button type="button" id="btn-print-now">طباعة</button>' +
       '<button type="button" class="pb-close" title="إغلاق">✕</button>';
     document.body.appendChild(bar);
+    bar.querySelector("#btn-pdf-now").addEventListener("click", exportPdfReport);
     bar.querySelector("#btn-print-now").addEventListener("click", () => window.print());
     bar.querySelector(".pb-close").addEventListener("click", () => { bar.style.display = "none"; });
   }
@@ -1708,6 +1722,88 @@ function showPrintBar() {
 function hidePrintBar() {
   const bar = $("print-bar");
   if (bar) bar.style.display = "none";
+}
+
+// تحميل مكتبة خارجية مرة واحدة فقط (لأجل تصدير PDF على الجوال)
+const _loadedScripts = {};
+function loadScriptOnce(src) {
+  if (_loadedScripts[src]) return _loadedScripts[src];
+  _loadedScripts[src] = new Promise((ok, bad) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => { delete _loadedScripts[src]; bad(new Error("تعذر تحميل مكتبة PDF — تحقق من الاتصال")); };
+    document.head.appendChild(s);
+  });
+  return _loadedScripts[src];
+}
+
+// تحويل رابط صورة إلى Data URL حتى لا يتلطخ لوح الرسم عند التصدير
+async function urlToDataUrl(url) {
+  const fileId = (String(url || "").match(/\/files\/([^\/?]+)/) || [])[1];
+  const blob = fileId
+    ? await apiBlob("/storage/buckets/" + BUCKET_ID + "/files/" + fileId + "/view")
+    : await (await fetch(url)).blob();
+  return new Promise((ok, bad) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(fr.result);
+    fr.onerror = () => bad(new Error("تعذر تجهيز الصورة"));
+    fr.readAsDataURL(blob);
+  });
+}
+
+// تصدير التقرير ملف PDF مباشرة — يعمل على الجوال بدون الاعتماد على لوحة الطباعة
+async function exportPdfReport() {
+  if (!reportList().length && !reportTests().length) { toast("لا توجد مشاريع أو اختبارات ضمن النطاق المحدد", true); return; }
+  syncBusy(true);
+  let fixStyle = null;
+  try {
+    await Promise.all(buildReport());
+    // تثبيت الصور الخارجية (الشعار) داخل الصفحة قبل التصوير
+    const outs = document.querySelectorAll("#report-preview img");
+    for (let i = 0; i < outs.length; i++) {
+      const src = outs[i].getAttribute("src") || "";
+      if (src && !src.startsWith("blob:") && !src.startsWith("data:")) {
+        try { outs[i].src = await urlToDataUrl(src); } catch (ignore) {}
+      }
+    }
+    toast("جارٍ تصدير ملف PDF — قد يستغرق لحظات حسب عدد الصور");
+    await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+    await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    // نضبط عرض صفحات التقرير على مقاس A4 أثناء التصوير (نفس تخطيط اللابتوب)
+    fixStyle = document.createElement("style");
+    fixStyle.textContent = "#report-preview .report-page{width:794px !important;max-width:794px !important}";
+    document.head.appendChild(fixStyle);
+    const pages = Array.prototype.slice.call(document.querySelectorAll("#report-preview .report-page"));
+    if (!pages.length) throw new Error("لا يوجد تقرير لتصديره");
+    const jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+    if (!jsPDFCtor) throw new Error("تعذر تجهيز مكتبة PDF");
+    const pdf = new jsPDFCtor({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+    const PW = 210, PH = 297;
+    for (let i = 0; i < pages.length; i++) {
+      const canvas = await html2canvas(pages[i], { scale: 2, backgroundColor: "#FFFFFF", useCORS: true, logging: false });
+      const img = canvas.toDataURL("image/jpeg", 0.92);
+      const imgH = PW * canvas.height / canvas.width;
+      if (i > 0) pdf.addPage();
+      let offset = 0;
+      let firstSlice = true;
+      while (offset < imgH - 0.5) {
+        if (!firstSlice) pdf.addPage();
+        pdf.addImage(img, "JPEG", 0, -(offset), PW, imgH);
+        offset += PH;
+        firstSlice = false;
+      }
+    }
+    const fname = (($("report-title").value.trim() || "تقرير مشاريع أمانة الأحساء").replace(/[\\/:*?"<>|]/g, "-")) + ".pdf";
+    pdf.save(fname);
+    hidePrintBar();
+    toast("تم تصدير ملف PDF بنجاح — تجده في التنزيلات");
+  } catch (e) {
+    toast(e.message || "تعذر تصدير PDF", true);
+  } finally {
+    if (fixStyle && fixStyle.parentNode) fixStyle.parentNode.removeChild(fixStyle);
+    syncBusy(false);
+  }
 }
 
 // تنزيل Word — غلاف + جدول تفصيلي أو قسم شامل لكل مقاول (صوره واختباراته)
@@ -1934,9 +2030,11 @@ function selectedTestContractor() {
 function renderTests() {
   const name = selectedTestContractor();
   const list = name ? tests.filter((t) => String(t.contractorName || "").trim() === name) : [];
-  const passN = list.filter((t) => t.result === "ناجح").length;
-  const failN = list.filter((t) => t.result === "راسب").length;
-  $("tests-total").textContent = list.length;
+  // الإحصائيات تعرض اختبارات المقاول المحدد، وإذا لم يُحدد مقاول تعرض إجمالي كل الاختبارات
+  const scope = name ? list : tests;
+  const passN = scope.filter((t) => t.result === "ناجح").length;
+  const failN = scope.filter((t) => t.result === "راسب").length;
+  $("tests-total").textContent = scope.length;
   $("tests-pass").textContent = passN;
   $("tests-fail").textContent = failN;
   const wrap = $("tests-table-wrap");
