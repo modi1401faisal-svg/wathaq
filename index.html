@@ -216,9 +216,10 @@
         <p class="upload-hint">بعد الاختيار أو التصوير تظهر الصور أدناه — اكتب تصنيفاً لكل صورة (اختياري)</p>
         <div id="f-images-list"></div>
         <label for="f-projectName">اسم المشروع *</label>
-        <input type="text" id="f-projectName" required>
+        <input type="text" id="f-projectName" list="project-names-dl" required>
         <label for="f-contractor">المقاول</label>
-        <input type="text" id="f-contractor">
+        <input type="text" id="f-contractor" list="contractors-dl">
+        <datalist id="project-names-dl"></datalist>
         <label for="f-location">الموقع</label>
         <input type="text" id="f-location">
         <label for="f-date">تاريخ المشروع</label>
