@@ -125,7 +125,7 @@
         <div class="tests-toolbar">
           <div class="tests-input">
             <label for="tests-contractor">اسم المقاول</label>
-            <input type="text" id="tests-contractor" list="contractors-dl" placeholder="اكتب أو اختر اسم المقاول" autocomplete="off">
+            <input type="text" id="tests-contractor" placeholder="اكتب أو اختر اسم المقاول" autocomplete="off">
             <datalist id="contractors-dl"></datalist>
           </div>
           <button id="btn-contractor-report" class="btn-primary">تقرير شامل للمقاول — طباعة / PDF</button>
@@ -216,12 +216,19 @@
         <p class="upload-hint">بعد الاختيار أو التصوير تظهر الصور أدناه — اكتب تصنيفاً لكل صورة (اختياري)</p>
         <div id="f-images-list"></div>
         <label for="f-projectName">اسم المشروع *</label>
-        <input type="text" id="f-projectName" list="project-names-dl" required>
+        <input type="text" id="f-projectName" autocomplete="off" required>
         <label for="f-contractor">المقاول</label>
-        <input type="text" id="f-contractor" list="contractors-dl">
+        <input type="text" id="f-contractor" autocomplete="off">
         <datalist id="project-names-dl"></datalist>
-        <label for="f-location">الموقع</label>
+        <label for="f-location">الموقع (وصف مختصر)</label>
         <input type="text" id="f-location">
+        <!-- الموقع الجغرافي: تحديد على الخريطة + حفظ الإحداثيات + مشاركة واتساب -->
+        <div class="geo-row">
+          <button type="button" id="btn-pick-location" class="btn-gold">تحديد موقع المشروع على الخريطة</button>
+          <button type="button" id="btn-remove-geo" class="icon-btn danger hidden">إزالة الموقع</button>
+        </div>
+        <div id="f-geo-status" class="geo-status hidden"></div>
+        <div id="f-geo-preview" class="geo-preview hidden"></div>
         <label for="f-date">تاريخ المشروع</label>
         <input type="date" id="f-date">
         <label for="f-notes">الملاحظات</label>
@@ -243,6 +250,35 @@
       <div class="modal-actions">
         <button id="confirm-no" class="btn-ghost">إلغاء</button>
         <button id="confirm-yes" class="btn-danger">حذف نهائي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= نافذة الخريطة (تحديد موقع المشروع / عرضه ومشاركته) ================= -->
+  <div id="map-overlay" class="overlay hidden">
+    <div class="modal modal-map">
+      <div class="map-head">
+        <h3 id="map-title">تحديد موقع المشروع</h3>
+        <button type="button" id="map-close" class="icon-btn danger">إغلاق</button>
+      </div>
+      <div id="map-search-row">
+        <input type="text" id="map-search" placeholder="ابحث عن حي أو مدينة أو معلم..." autocomplete="off">
+        <button type="button" id="map-search-btn" class="btn-ghost">بحث</button>
+      </div>
+      <div id="map-results" class="hidden"></div>
+      <div id="map-picker"></div>
+      <div id="map-tools-row" class="map-tools">
+        <button type="button" id="btn-map-gps" class="btn-ghost">استخدام موقعي الحالي</button>
+        <button type="button" id="btn-map-clear" class="icon-btn danger hidden">إزالة الموقع</button>
+      </div>
+      <div id="map-status" class="geo-status"></div>
+      <div id="map-share-row" class="map-tools hidden">
+        <button type="button" id="btn-map-wa" class="btn-wa">مشاركة الموقع عبر واتساب</button>
+        <button type="button" id="btn-map-gmaps" class="btn-ghost">فتح في خرائط Google</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="map-cancel" class="btn-ghost">إلغاء</button>
+        <button type="button" id="btn-map-ok" class="btn-primary">اعتماد الموقع</button>
       </div>
     </div>
   </div>
