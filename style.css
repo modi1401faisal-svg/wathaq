@@ -791,6 +791,12 @@ textarea { resize: vertical; }
 }
 .tests-table tr:nth-child(even) td { background: var(--cream); }
 .tests-table .icon-btn { padding: 4px 10px; font-size: 12px; }
+/* توهج ذهبي هادئ للصف المضاف أو المعدّل حديثاً — تأكيد بصري لحظي دون أي اهتزاز للجدول */
+@keyframes wathaqRowFlash {
+  from { background-color: rgba(201, 169, 97, .38); }
+  to   { background-color: transparent; }
+}
+.tests-table tr.row-flash td { animation: wathaqRowFlash 2.4s ease-out 1; }
 
 /* جدول إحصائيات المقاولين في لوحة المعلومات */
 #contractors-stats { overflow-x: auto; }
