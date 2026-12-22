@@ -244,6 +244,8 @@ async function enterApp() {
   $("user-name").textContent = currentUser.name || currentUser.email || "";
   $("report-author").value = currentUser.name || "";
   await refreshData(true);
+  // فحص حقلي الإحداثيات في السحابة (بلا انتظار — لا يعطل فتح التطبيق)
+  checkGeoSchema();
 }
 
 // تجهيز شاشة الدخول: حقل اسم الموظف بدل البريد الإلكتروني + سطر الإدارة
@@ -555,20 +557,39 @@ async function fetchAll() {
   }
   // الأحدث أولاً
   out.sort((a, b) => String(b.$createdAt || "").localeCompare(String(a.$createdAt || "")));
-  return out.map((d) => ({
+  return out.map(mapProjectDoc);
+}
+
+// تحويل سجل المشروع من Appwrite إلى الشكل المستخدم في الواجهة
+// مشترك بين الجلب الكامل والتحديث — مع قراءة الإحداثيات من مصدرين:
+// 1) حقلا latitude وlongitude المخصصان (الطريقة الإتقانية)
+// 2) بصمة [GEO:lat,lng] داخل نص الموقع (الحفظ المضمون تلقائياً إذا لم تُضف الحقول بعد)
+function mapProjectDoc(d) {
+  let latitude = d.latitude ? String(d.latitude) : "";
+  let longitude = d.longitude ? String(d.longitude) : "";
+  let location = String(d.location || "");
+  if ((!latitude || !longitude) && location) {
+    const m = location.match(/\[GEO:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/);
+    if (m) {
+      latitude = m[1];
+      longitude = m[2];
+      location = stripGeoSuffix(location);
+    }
+  }
+  return {
     id: d.$id,
     projectName: d.projectName || "",
     contractorName: d.contractorName || "",
-    location: d.location || "",
+    location: location,
     projectDate: d.projectDate ? String(d.projectDate).slice(0, 10) : "",
     notes: d.notes || "",
     images: parseImages(d),
-    // الموقع الجغرافي المحفوظ (إن وُجد)
-    latitude: d.latitude ? String(d.latitude) : "",
-    longitude: d.longitude ? String(d.longitude) : "",
+    // الموقع الجغرافي المحفوظ (من حقوله أو من داخل نص الموقع)
+    latitude: latitude,
+    longitude: longitude,
     enteredBy: d.enteredBy || "",
     createdAt: d.$createdAt || "",
-  }));
+  };
 }
 
 // تحويل سجل الاختبار من Appwrite إلى الشكل المستخدم في الواجهة
@@ -609,7 +630,9 @@ async function refreshData(silent) {
     projects = await fetchAll();
     try { tests = await fetchTests(); } catch (e) {
       if (e.code === "user_session_not_found") throw e;
-      tests = [];
+      // تعذر جلب الاختبارات (تقطّع في الاتصال مثلاً): نُبقي آخر نسخة معروضة
+      // بدل تفريغها — حماية لجدول الاختبارات من الاختفاء حتى تنجح المزامنة القادمة
+      if (!silent) toast("تعذر جلب الاختبارات الآن — تُعرض آخر نسخة محفوظة", true);
     }
     renderDashboard();
     renderProjects();
@@ -1190,10 +1213,12 @@ async function saveProject(ev) {
       .map((im) => ({ fileId: im.fileId, url: im.url, label: im.label, fileName: im.fileName }))
       .concat(uploaded);
     const first = finalImages.length ? finalImages[0] : null;
+    // نص الموقع نظيفاً بلا أي بصمة إحداثيات قديمة داخل النص
+    const locationText = stripGeoSuffix($("f-location").value.trim());
     const data = {
       projectName: projectName,
       contractorName: $("f-contractor").value.trim(),
-      location: $("f-location").value.trim(),
+      location: locationText,
       notes: $("f-notes").value.trim(),
       // اسم من قام بإضافة المشروع — يُثبّت عند الإنشاء ولا يتغير عند التعديل
       enteredBy: editingId ? ((editing && editing.enteredBy) || "") : ((currentUser && (currentUser.name || currentUser.email)) || ""),
@@ -1202,17 +1227,25 @@ async function saveProject(ev) {
     if (first) { data.imageUrl = first.url; data.fileName = first.fileName; }
     const dateVal = $("f-date").value;
     if (dateVal) data.projectDate = dateVal;
-    // إحداثيات الموقع الجغرافي (تُرسل فقط إذا حُددت — التوافق الكامل مع المشاريع القديمة)
-    if (pendingGeo && isFinite(pendingGeo.lat) && isFinite(pendingGeo.lng)) {
-      data.latitude = String(pendingGeo.lat);
-      data.longitude = String(pendingGeo.lng);
+    // إحداثيات الموقع الجغرافي — تُحفظ دائماً إن حُددت، من مصدرين:
+    // - إذا كان حقلا latitude وlongitude مضافين في Appwrite → تُحفظ في حقولهما المخصصة
+    // - إذا لم يُضافا بعد → بصمة [GEO:lat,lng] داخل نص الموقع (مضمونة ولا تضيع)
+    const geoVal = (pendingGeo && isFinite(pendingGeo.lat) && isFinite(pendingGeo.lng))
+      ? { lat: pendingGeo.lat, lng: pendingGeo.lng } : null;
+    if (geoVal) {
+      if (geoSchemaState === "missing") {
+        data.location = appendGeoSuffix(locationText, geoVal);
+      } else {
+        data.latitude = String(geoVal.lat);
+        data.longitude = String(geoVal.lng);
+      }
     }
 
-    // حفظ مع حماية: إن لم يكن حقلا latitude وlongitude موجودين في مجموعة Appwrite
-    // نعيد المحاولة بدون الإحداثيات حتى لا يفشل الحفظ، ونبلّغ الموظف بما يلزم
-    const saveRes = await apiSaveProjectDoc(data, editingId);
-    if (saveRes.geoDropped) {
-      toast("تم حفظ المشروع بدون إحداثيات الموقع — يجب إضافة حقلين latitude وlongitude (نص String اختياري) في مجموعة المشاريع بـ Appwrite ثم إعادة تحديد الموقع", true);
+    // حفظ مع حماية مزدوجة: إن رفضت السحابة الحقول المخصصة أعادنا الكود تلقائياً
+    // مع حفظ الإحداثيات داخل نص الموقع — الموقع لا يضيع في أي حالة
+    const saveRes = await apiSaveProjectDoc(data, editingId, geoVal);
+    if (saveRes.geoFallback) {
+      toast("تم حفظ المشروع والموقع محفوظ ومضمون — ولإتقان التخزين أضف حقلي latitude وlongitude في Appwrite (الخطوات أعلى صفحة المشاريع)", true);
     }
     if (editingId) {
       // حذف ملفات الصور التي أزالها المستخدم من السحابة
@@ -1236,34 +1269,107 @@ async function saveProject(ev) {
 
 // ========================= 5-ب) الموقع الجغرافي للمشروع (خريطة + حفظ + واتساب) =========================
 
-// حفظ مستند المشروع مع تراجع آمن: إن كانت حقول الإحداثيات غير موجودة في المجموعة
-// (لم يضفها مدير النظام بعد في Appwrite) نحفظ بدونها بدلاً من الفشل
-async function apiSaveProjectDoc(data, editingId) {
+// حفظ مستند المشروع مع حماية مزدوجة:
+// 1) نحاول الحفظ في حقلي latitude وlongitude المخصصين (الطريقة الإتقانية)
+// 2) إن رفضت السحابة الحقول (غير مضافة في المجموعة بعد) نعيد المحاولة مع
+//    حفظ الإحداثيات بصمة [GEO:lat,lng] داخل نص الموقع — الموقع لا يضيع أبداً
+async function apiSaveProjectDoc(data, editingId, geo) {
   const url = "/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents" +
     (editingId ? "/" + editingId : "");
   try {
     await api(url, editingId
       ? { method: "PUT", body: { data } }
       : { method: "POST", body: { documentId: uid(), data } });
-    return { geoDropped: false };
+    return { geoDropped: false, geoFallback: false };
   } catch (e) {
     const msg = String((e && e.message) || "");
-    const schemaIssue = data.latitude && (
-      /latitude|longitude/i.test(msg) || /unknown|attribute|invalid/i.test(msg)
-    );
+    const schemaIssue = data.latitude && /latitude|longitude/i.test(msg);
     if (!schemaIssue) throw e;
     const d2 = Object.assign({}, data);
     delete d2.latitude;
     delete d2.longitude;
+    if (geo) {
+      geoSchemaState = "missing";
+      d2.location = appendGeoSuffix(String(d2.location || ""), geo);
+      renderGeoBanner();
+    }
     await api(url, editingId
       ? { method: "PUT", body: { data: d2 } }
       : { method: "POST", body: { documentId: uid(), data: d2 } });
-    return { geoDropped: true };
+    return { geoDropped: !!geo, geoFallback: !!geo };
   }
 }
 
 // الموقع المحدد بانتظار الحفظ داخل نافذة المشروع {lat, lng} أو null
 let pendingGeo = null;
+
+// حالة حقلي الإحداثيات في مجموعة Appwrite:
+// ok = الحقلان مضافان ويُحفظ كل شيء في حقوله | missing = غير مضافين → الحفظ داخل نص الموقع
+// unknown = تعذر الفحص → نحاول الحقول أولاً ثم نتحول تلقائياً عند الحاجة
+let geoSchemaState = "unknown";
+
+// إزالة بصمة الإحداثيات من نص الموقع
+function stripGeoSuffix(s) {
+  return String(s || "").replace(/\s*\[GEO:[^\]]*\]/g, "").trim();
+}
+
+// إلحاق بصمة الإحداثيات بنص الموقع (حفظ مضمون دون الحاجة لإضافة حقول Appwrite)
+function appendGeoSuffix(s, geo) {
+  const base = stripGeoSuffix(s);
+  return (base ? base + " " : "") + "[GEO:" + Number(geo.lat).toFixed(6) + "," + Number(geo.lng).toFixed(6) + "]";
+}
+
+// فحص وجود حقلي latitude وlongitude في مجموعة المشاريع (مرة بعد الدخول + زر إعادة الفحص)
+async function checkGeoSchema() {
+  try {
+    const col = await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID, { pass401: true });
+    const attrs = (col && col.attributes) || [];
+    const has = (k) => attrs.some((a) => a && a.key === k);
+    geoSchemaState = (has("latitude") && has("longitude")) ? "ok" : "missing";
+  } catch (e) {
+    geoSchemaState = "unknown";
+  }
+  renderGeoBanner();
+}
+
+// لوحة الإرشادات أعلى صفحة المشاريع — تظهر فقط عند الحاجة (الحقول غير مضافة)
+function renderGeoBanner() {
+  const view = $("view-projects");
+  if (!view) return;
+  const b = $("geo-banner");
+  if (geoSchemaState !== "missing") { if (b) b.remove(); return; }
+  if ($("geo-banner")) return;
+  const panel = document.createElement("div");
+  panel.id = "geo-banner";
+  panel.innerHTML =
+    '<div class="geo-banner">' +
+      '<b>تفعيل الحفظ الإتقاني للموقع الجغرافي — خطوتان في Appwrite</b>' +
+      "<p>المواقع التي تحددها محفوظة الآن تلقائياً داخل وصف الموقع ولن تضيع، ولتحفظ في حقول منفصلة أدق:</p>" +
+      "<ol>" +
+        '<li>افتح <b>console.cloud.appwrite.io</b> ← مشروع وَثّق ← Databases ← قاعدة بيانات وَثّق ← مجموعة <b>المشاريع</b></li>' +
+        '<li>تبويب Attributes ← Create attribute ← نوع <b>String</b> ← المفتاح <b>latitude</b> ← الطول 40 ← اترك Required فارغاً ← Create</li>' +
+        '<li>كرر الخطوة نفسها بالمفتاح <b>longitude</b></li>' +
+        '<li>عد هنا واضغط «إعادة الفحص» — سيتحول الحفظ تلقائياً إلى الحقول المخصصة، والمواقع القديمة تُقرأ كما هي</li>' +
+      "</ol>" +
+      '<div class="geo-banner-actions">' +
+        '<button type="button" id="btn-geo-recheck">إعادة الفحص بعد إضافة الحقلين</button>' +
+      "</div>" +
+    "</div>";
+  view.insertBefore(panel, view.firstChild);
+  const rb = $("btn-geo-recheck");
+  if (rb) rb.addEventListener("click", async () => {
+    rb.disabled = true;
+    rb.textContent = "جارٍ الفحص...";
+    await checkGeoSchema();
+    if (geoSchemaState === "ok") {
+      toast("تم التفعيل — الحفظ الجديد سيكون في حقلي latitude وlongitude المخصصين");
+    } else {
+      toast("لم يُعثر على الحقلين بعد — تأكد من كتابة الاسمين latitude وlongitude حرفياً وبنوع String", true);
+      rb.disabled = false;
+      rb.textContent = "إعادة الفحص بعد إضافة الحقلين";
+    }
+  });
+}
 
 // رابط خرائط Google الجاهز للفتح في أي جهاز
 function gmapsUrl(lat, lng) {
@@ -1287,7 +1393,8 @@ function renderGeoUI() {
   const rm = $("btn-remove-geo");
   if (!st || !pv || !rm) return;
   if (pendingGeo && isFinite(pendingGeo.lat) && isFinite(pendingGeo.lng)) {
-    st.textContent = "الإحداثيات المحفوظة: " + pendingGeo.lat.toFixed(6) + " , " + pendingGeo.lng.toFixed(6);
+    st.textContent = "الإحداثيات المحفوظة: " + pendingGeo.lat.toFixed(6) + " , " + pendingGeo.lng.toFixed(6) +
+      (geoSchemaState === "missing" ? " — سيُحفظ الموقع داخل وصف الموقع (أضف الحقلين في Appwrite للحقول المخصصة)" : "");
     st.classList.remove("hidden");
     rm.classList.remove("hidden");
     const d = 0.004;
@@ -2321,9 +2428,10 @@ let highlightTestId = null;
 
 function renderTests() {
   const name = selectedTestContractor();
-  const list = name ? tests.filter((t) => String(t.contractorName || "").trim() === name) : [];
-  // الإحصائيات تعرض اختبارات المقاول المحدد، وإذا لم يُحدد مقاول تعرض إجمالي كل الاختبارات
-  const scope = name ? list : tests;
+  // بدون تحديد مقاول: يُعرض جدول بكل الاختبارات المدخلة (مع عمود المقاول) — لا يختفي الجدول أبداً
+  // وعند كتابة/اختيار مقاول تُعرض اختباراته فقط كما في السابق
+  const list = name ? tests.filter((t) => String(t.contractorName || "").trim() === name) : tests.slice();
+  const scope = list;
   const passN = scope.filter((t) => t.result === "ناجح").length;
   const failN = scope.filter((t) => t.result === "راسب").length;
   $("tests-total").textContent = scope.length;
@@ -2335,15 +2443,16 @@ function renderTests() {
   const sig = JSON.stringify(
     [name, list.map((t) => [t.id, t.testName, t.result, t.testDate, t.notes, t.enteredBy])]
   );
-  if (!name) {
+  // لا توجد أي اختبارات في التطبيق بعد — رسالة ترحيب فقط
+  if (!name && !tests.length) {
     if (sig !== lastTestsSig) {
-      wrap.innerHTML = '<div class="empty">اكتب أو اختر اسم المقاول أعلاه لعرض اختباراته وإضافتها — الأسماء المقترحة تأتي تلقائياً من مشاريعك</div>';
+      wrap.innerHTML = '<div class="empty">لا توجد اختبارات مدخلة بعد — اكتب أو اختر اسم المقاول أعلاه ثم أضف أول اختبار من النموذج</div>';
       lastTestsSig = sig;
     }
     highlightTestId = null;
     return;
   }
-  if (!list.length) {
+  if (name && !list.length) {
     if (sig !== lastTestsSig) {
       wrap.innerHTML = '<div class="empty">لا توجد اختبارات مسجلة للمقاول «' + esc(name) + "» — أضف أول اختبار من النموذج أعلاه</div>";
       lastTestsSig = sig;
@@ -2366,6 +2475,8 @@ function renderTests() {
     return "<tr" + flashCls + ' data-tid="' + esc(t.id) + '">' +
       "<td>" + (i + 1) + "</td>" +
       "<td>" + esc(t.testName) + "</td>" +
+      // عمود المقاول يظهر فقط في العرض الشامل (بدون تحديد مقاول)
+      (!name ? '<td class="tc-contractor">' + esc(t.contractorName || "—") + "</td>" : "") +
       "<td>" + (t.testDate ? esc(t.testDate) : "—") + "</td>" +
       '<td><span class="badge ' + resCls + '">' + esc(t.result || "—") + "</span></td>" +
       "<td>" + (esc(t.notes) || "—") + "</td>" +
@@ -2376,7 +2487,9 @@ function renderTests() {
   }).join("");
   const html =
     '<table class="tests-table">' +
-      "<thead><tr><th>م</th><th>الاختبار</th><th>التاريخ</th><th>النتيجة</th><th>الملاحظات</th><th>أدخله</th><th></th></tr></thead>" +
+      "<thead><tr><th>م</th><th>الاختبار</th>" +
+      (!name ? "<th>المقاول</th>" : "") +
+      "<th>التاريخ</th><th>النتيجة</th><th>الملاحظات</th><th>أدخله</th><th></th></tr></thead>" +
       "<tbody>" + rows + "</tbody>" +
     "</table>";
   // حفظ موضع التمرير الأفقي قبل إعادة البناء واستعادته بعدها (الجدول لا يقفز)
@@ -2549,6 +2662,10 @@ function normAr(s) {
 }
 
 let acState = null; // { input, listEl, items, active }
+// حماية من إعادة فتح القائمة مباشرة بعد اختيار اقتراح:
+// بعض متصفحات الأندرويد القديمة تنقل التركيز رغم preventDefault فتُطلق
+// أحداث input/focus تعيد بناء القائمة — نكتمها للحقول التي اختار المستخدم منها للتو
+let acSuppressed = null;
 
 function acClose() {
   if (!acState) return;
@@ -2579,6 +2696,8 @@ function acPick(item) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   input.dispatchEvent(new Event("change", { bubbles: true }));
   acClose();
+  acSuppressed = input;
+  setTimeout(() => { if (acSuppressed === input) acSuppressed = null; }, 300);
   input.focus();
 }
 
@@ -2617,11 +2736,13 @@ function attachAutocomplete(input, getOptions) {
   if (!input) return;
   input.setAttribute("autocomplete", "off");
   input.addEventListener("focus", () => {
+    if (acSuppressed === input) return;
     acClose();
     acState = { input: input, listEl: null, all: getOptions() || [], items: [], active: -1 };
     acRender();
   });
   input.addEventListener("input", () => {
+    if (acSuppressed === input) return;
     if (acState && acState.input === input) acRender();
     else {
       acClose();
