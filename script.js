@@ -650,6 +650,7 @@ function renderDashboard() {
   $("stat-total").textContent = projects.length;
   $("stat-contractors").textContent = contractors.length;
   $("stat-images").textContent = totalImgs;
+  $("stat-tests-total").textContent = tests.length;
   $("stat-tests-pass").textContent = passN;
   $("stat-tests-fail").textContent = failN;
   const recent = $("recent-grid");
@@ -1956,7 +1957,8 @@ function renderTests() {
       '<td><span class="badge ' + resCls + '">' + esc(t.result || "—") + "</span></td>" +
       "<td>" + (esc(t.notes) || "—") + "</td>" +
       "<td>" + (esc(t.enteredBy) || "—") + "</td>" +
-      '<td><button class="icon-btn danger" data-act="del-test" data-id="' + t.id + '">حذف</button></td>' +
+      '<td class="row-actions"><button class="icon-btn" data-act="edit-test" data-id="' + t.id + '">تعديل</button>' +
+      '<button class="icon-btn danger" data-act="del-test" data-id="' + t.id + '">حذف</button></td>' +
       "</tr>";
   }).join("");
   wrap.innerHTML =
@@ -1964,6 +1966,36 @@ function renderTests() {
       "<thead><tr><th>م</th><th>الاختبار</th><th>التاريخ</th><th>النتيجة</th><th>الملاحظات</th><th>أدخله</th><th></th></tr></thead>" +
       "<tbody>" + rows + "</tbody>" +
     "</table>";
+}
+
+// وضع تعديل اختبار موجود: يملأ النموذج من السجل ويحوّل زر الحفظ لوضع التحديث
+let editingTestId = null;
+
+function startEditTest(id) {
+  const t = tests.find((x) => x.id === id);
+  if (!t) return;
+  editingTestId = id;
+  $("tests-contractor").value = t.contractorName || "";
+  renderTests();
+  $("t-name").value = t.testName || "";
+  $("t-result").value = t.result || "ناجح";
+  $("t-date").value = t.testDate || "";
+  $("t-notes").value = t.notes || "";
+  $("t-save").textContent = "حفظ التعديل";
+  const c = $("btn-test-cancel-edit");
+  if (c) c.classList.remove("hidden");
+  $("t-name").focus();
+  toast("وضع التعديل — عدّل البيانات ثم اضغط «حفظ التعديل»");
+}
+
+function cancelEditTest() {
+  editingTestId = null;
+  $("t-name").value = "";
+  $("t-notes").value = "";
+  $("t-date").value = "";
+  $("t-save").textContent = "+ إضافة الاختبار";
+  const c = $("btn-test-cancel-edit");
+  if (c) c.classList.add("hidden");
 }
 
 // إضافة اختبار جديد للمقاول المحدد
@@ -1995,15 +2027,25 @@ async function addTest(ev) {
       enteredBy: (currentUser && (currentUser.name || currentUser.email)) || "",
     };
     const d = $("t-date").value;
-    if (d) data.testDate = d;
     const notes = $("t-notes").value.trim();
-    if (notes) data.notes = notes;
-    await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents",
-      { method: "POST", body: { documentId: uid(), data: data } });
-    $("t-name").value = "";
-    $("t-notes").value = "";
-    $("t-date").value = "";
-    toast("تمت إضافة الاختبار للمقاول «" + contractor + "»");
+    if (editingTestId) {
+      // تحديث سجل موجود — نرسل كل الحقول حتى يعمل مسح التاريخ والملاحظات
+      data.testDate = d;
+      data.notes = notes;
+      await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents/" + editingTestId,
+        { method: "PATCH", body: { data: data } });
+      cancelEditTest();
+      toast("تم حفظ تعديل الاختبار");
+    } else {
+      if (d) data.testDate = d;
+      if (notes) data.notes = notes;
+      await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents",
+        { method: "POST", body: { documentId: uid(), data: data } });
+      $("t-name").value = "";
+      $("t-notes").value = "";
+      $("t-date").value = "";
+      toast("تمت إضافة الاختبار للمقاول «" + contractor + "»");
+    }
     await refreshData(true);
   } catch (e) {
     if (e.code === "user_session_not_found") { showLoginAgain(); return; }
@@ -2178,10 +2220,12 @@ function bindEvents() {
   $("tests-contractor").addEventListener("change", renderTests);
   $("btn-contractor-report").addEventListener("click", printContractorReport);
   $("tests-table-wrap").addEventListener("click", (ev) => {
-    const btn = ev.target.closest('button[data-act="del-test"]');
-    if (!btn) return;
-    deleteTest(btn.dataset.id);
+    const editBtn = ev.target.closest('button[data-act="edit-test"]');
+    if (editBtn) { startEditTest(editBtn.dataset.id); return; }
+    const delBtn = ev.target.closest('button[data-act="del-test"]');
+    if (delBtn) { deleteTest(delBtn.dataset.id); return; }
   });
+  $("btn-test-cancel-edit").addEventListener("click", cancelEditTest);
 
   // مزامنة تلقائية كل 30 ثانية (إذا كان المستخدم في الصفحة ولا توجد نوافذ مفتوحة)
   setInterval(() => {
