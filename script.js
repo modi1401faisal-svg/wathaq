@@ -563,6 +563,9 @@ async function fetchAll() {
     projectDate: d.projectDate ? String(d.projectDate).slice(0, 10) : "",
     notes: d.notes || "",
     images: parseImages(d),
+    // الموقع الجغرافي المحفوظ (إن وُجد)
+    latitude: d.latitude ? String(d.latitude) : "",
+    longitude: d.longitude ? String(d.longitude) : "",
     enteredBy: d.enteredBy || "",
     createdAt: d.$createdAt || "",
   }));
@@ -919,6 +922,8 @@ function renderProjects() {
 function cardHtml(p) {
   const imgs = p.images || [];
   const imgCount = imgs.length;
+  // هل للمشروع موقع جغرافي محفوظ؟ (تظهر حينها أزرار واتساب والخريطة)
+  const hasGeo = !!(p.latitude && p.longitude);
   const media = imgCount
     ? '<div class="img-strip">' + imgs.map((im, i) => {
         const cap = im.label ? esc(im.label) : "صورة " + (i + 1);
@@ -948,6 +953,15 @@ function cardHtml(p) {
           '<button class="icon-btn" data-act="edit" data-id="' + p.id + '">تعديل</button>' +
           '<button class="icon-btn danger" data-act="delete" data-id="' + p.id + '">حذف</button>' +
         "</div>" +
+        (hasGeo
+          ? '<div class="card-actions geo-actions">' +
+              '<button class="icon-btn wa-btn" data-act="wa-share" data-id="' + p.id + '">' +
+                '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.92 9.92 0 0 0 4.79 1.22h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2m0 1.82a8 8 0 0 1 5.7 2.36 8 8 0 0 1 2.35 5.7c0 4.45-3.62 8.06-8.06 8.06a8.1 8.1 0 0 1-4.15-1.14l-.3-.18-3.12.82.83-3.04-.2-.31a8.05 8.05 0 0 1-1.24-4.31c0-4.44 3.61-8.06 8.06-8.06M8.6 7.1c-.17 0-.44.06-.67.31-.23.25-.88.86-.88 2.1s.9 2.44 1.03 2.6c.12.17 1.78 2.72 4.31 3.81 2.1.9 2.53.72 2.99.68.46-.05 1.48-.61 1.69-1.19.2-.59.2-1.09.14-1.19-.06-.1-.23-.17-.48-.29-.25-.13-1.48-.73-1.7-.81-.23-.09-.4-.13-.56.12-.17.25-.65.81-.8.98-.14.17-.29.19-.54.06-.25-.12-1.06-.39-2.02-1.24-.75-.66-1.25-1.48-1.4-1.73-.14-.25-.01-.39.11-.51.11-.11.25-.29.37-.44.13-.15.17-.25.25-.42.08-.17.04-.31-.02-.44-.06-.12-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43h-.14z"/></svg>' +
+                "واتساب" +
+              "</button>" +
+              '<button class="icon-btn" data-act="show-map" data-id="' + p.id + '">الخريطة</button>' +
+            "</div>"
+          : "") +
       "</div>" +
     "</div>"
   );
@@ -1021,6 +1035,11 @@ function openModal(mode, p) {
   $("f-location").value = p ? p.location : "";
   $("f-date").value = p ? p.projectDate : "";
   $("f-notes").value = p ? p.notes : "";
+  // استعادة الموقع الجغرافي المحفوظ عند التعديل (أو تفريغه عند الإضافة)
+  pendingGeo = (p && p.latitude && p.longitude)
+    ? { lat: parseFloat(p.latitude), lng: parseFloat(p.longitude) }
+    : null;
+  renderGeoUI();
   editImages = p ? (p.images || []).map((im) => ({ fileId: im.fileId, url: im.url, label: im.label, fileName: im.fileName })) : [];
   removedImages = [];
   newFiles = [];
@@ -1035,6 +1054,8 @@ function closeModal() {
   removedImages = [];
   editImages = [];
   editingId = null;
+  pendingGeo = null;
+  renderGeoUI();
   $("modal-overlay").classList.add("hidden");
 }
 
@@ -1181,16 +1202,23 @@ async function saveProject(ev) {
     if (first) { data.imageUrl = first.url; data.fileName = first.fileName; }
     const dateVal = $("f-date").value;
     if (dateVal) data.projectDate = dateVal;
+    // إحداثيات الموقع الجغرافي (تُرسل فقط إذا حُددت — التوافق الكامل مع المشاريع القديمة)
+    if (pendingGeo && isFinite(pendingGeo.lat) && isFinite(pendingGeo.lng)) {
+      data.latitude = String(pendingGeo.lat);
+      data.longitude = String(pendingGeo.lng);
+    }
 
+    // حفظ مع حماية: إن لم يكن حقلا latitude وlongitude موجودين في مجموعة Appwrite
+    // نعيد المحاولة بدون الإحداثيات حتى لا يفشل الحفظ، ونبلّغ الموظف بما يلزم
+    const saveRes = await apiSaveProjectDoc(data, editingId);
+    if (saveRes.geoDropped) {
+      toast("تم حفظ المشروع بدون إحداثيات الموقع — يجب إضافة حقلين latitude وlongitude (نص String اختياري) في مجموعة المشاريع بـ Appwrite ثم إعادة تحديد الموقع", true);
+    }
     if (editingId) {
-      await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents/" + editingId,
-        { method: "PUT", body: { data } });
       // حذف ملفات الصور التي أزالها المستخدم من السحابة
       for (let i = 0; i < removedImages.length; i++) await deleteStorageFile(removedImages[i].url);
       toast("تم تحديث المشروع بنجاح" + (removedImages.length ? " وحذف " + removedImages.length + " صورة" : ""));
     } else {
-      await api("/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents",
-        { method: "POST", body: { documentId: uid(), data } });
       toast("تمت إضافة المشروع بنجاح" + (finalImages.length > 1 ? " بـ " + finalImages.length + " صور" : ""));
     }
     closeModal();
@@ -1204,6 +1232,258 @@ async function saveProject(ev) {
     btn.disabled = false;
     btn.textContent = "حفظ";
   }
+}
+
+// ========================= 5-ب) الموقع الجغرافي للمشروع (خريطة + حفظ + واتساب) =========================
+
+// حفظ مستند المشروع مع تراجع آمن: إن كانت حقول الإحداثيات غير موجودة في المجموعة
+// (لم يضفها مدير النظام بعد في Appwrite) نحفظ بدونها بدلاً من الفشل
+async function apiSaveProjectDoc(data, editingId) {
+  const url = "/databases/" + DATABASE_ID + "/collections/" + COLLECTION_ID + "/documents" +
+    (editingId ? "/" + editingId : "");
+  try {
+    await api(url, editingId
+      ? { method: "PUT", body: { data } }
+      : { method: "POST", body: { documentId: uid(), data } });
+    return { geoDropped: false };
+  } catch (e) {
+    const msg = String((e && e.message) || "");
+    const schemaIssue = data.latitude && (
+      /latitude|longitude/i.test(msg) || /unknown|attribute|invalid/i.test(msg)
+    );
+    if (!schemaIssue) throw e;
+    const d2 = Object.assign({}, data);
+    delete d2.latitude;
+    delete d2.longitude;
+    await api(url, editingId
+      ? { method: "PUT", body: { data: d2 } }
+      : { method: "POST", body: { documentId: uid(), data: d2 } });
+    return { geoDropped: true };
+  }
+}
+
+// الموقع المحدد بانتظار الحفظ داخل نافذة المشروع {lat, lng} أو null
+let pendingGeo = null;
+
+// رابط خرائط Google الجاهز للفتح في أي جهاز
+function gmapsUrl(lat, lng) {
+  return "https://www.google.com/maps?q=" + lat + "," + lng;
+}
+
+// رابط مشاركة واتساب: نص المشروع + رابط خرائط Google قابل للفتح
+function waShareUrl(p) {
+  const lines = "موقع مشروع: " + (p.projectName || "بدون اسم") +
+    (p.contractorName ? "\nالمقاول: " + p.contractorName : "") +
+    (p.location ? "\nالوصف: " + p.location : "") +
+    "\nالموقع على الخريطة: " + gmapsUrl(p.latitude, p.longitude) +
+    "\n— أرسل من تطبيق وَثِّق | أمانة الأحساء";
+  return "https://wa.me/?text=" + encodeURIComponent(lines);
+}
+
+// تحديث واجهة قسم الموقع داخل نافذة المشروع (الإحداثيات + معاينة الخريطة)
+function renderGeoUI() {
+  const st = $("f-geo-status");
+  const pv = $("f-geo-preview");
+  const rm = $("btn-remove-geo");
+  if (!st || !pv || !rm) return;
+  if (pendingGeo && isFinite(pendingGeo.lat) && isFinite(pendingGeo.lng)) {
+    st.textContent = "الإحداثيات المحفوظة: " + pendingGeo.lat.toFixed(6) + " , " + pendingGeo.lng.toFixed(6);
+    st.classList.remove("hidden");
+    rm.classList.remove("hidden");
+    const d = 0.004;
+    pv.innerHTML =
+      '<iframe loading="lazy" title="موقع المشروع" src="https://www.openstreetmap.org/export/embed.html?bbox=' +
+      (pendingGeo.lng - d * 2) + "%2C" + (pendingGeo.lat - d) + "%2C" + (pendingGeo.lng + d * 2) + "%2C" + (pendingGeo.lat + d) +
+      "&marker=" + pendingGeo.lat + "%2C" + pendingGeo.lng + '"></iframe>';
+    pv.classList.remove("hidden");
+  } else {
+    st.classList.add("hidden");
+    pv.classList.add("hidden");
+    pv.innerHTML = "";
+    rm.classList.add("hidden");
+  }
+}
+
+// ========================= نافذة الخريطة (Leaflet + OpenStreetMap — مجانية وبدون مفتاح) =========================
+
+let leafletReady = null;
+function ensureLeafletAssets() {
+  if (leafletReady) return leafletReady;
+  leafletReady = new Promise((ok) => {
+    // ورقة أنماط Leaflet (مرة واحدة)
+    if (!document.querySelector('link[data-leaflet="1"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+      link.setAttribute("data-leaflet", "1");
+      document.head.appendChild(link);
+    }
+    loadScriptOnce("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js").then(ok);
+  });
+  return leafletReady;
+}
+
+let mapObj = null;      // كائن الخريطة (يُنشأ مرة واحدة ويُعاد استخدامه)
+let mapMarker = null;   // الدبوس الحالي
+let mapPin = null;      // الإحداثيات المحددة داخل النافذة {lat, lng}
+let mapMode = "pick";   // pick = تحديد موقع جديد | view = عرض موقع محفوظ
+let mapProject = null;  // المشروع في وضع العرض (للمشاركة)
+
+function goldPinIcon() {
+  return L.divIcon({
+    className: "wa-pin",
+    html: '<span class="wa-pin-dot"></span>',
+    iconSize: [24, 24],
+    iconAnchor: [12, 24],
+    popupAnchor: [0, -22],
+  });
+}
+
+// إنشاء الخريطة مرة واحدة (بعد ظهور النافذة لضمان صحة الأبعاد)
+function ensureMap() {
+  return ensureLeafletAssets().then(() => {
+    if (!mapObj) {
+      mapObj = L.map("map-picker", { zoomControl: true }).setView([25.385, 49.625], 12); // الأحساء — الهفوف
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(mapObj);
+      mapObj.on("click", (e) => {
+        if (mapMode !== "pick") return;
+        setMapPin(e.latlng.lat, e.latlng.lng);
+      });
+    }
+    return mapObj;
+  });
+}
+
+// وضع الدبوس وتحديث سطر الإحداثيات
+// يُعاد إنشاء الدبوس إن تغير وضع السحب (اختيار قابل للسحب / عرض ثابت)
+function setMapPin(lat, lng, center) {
+  mapPin = { lat: lat, lng: lng };
+  const wantDrag = mapMode === "pick";
+  if (!mapMarker || !!mapMarker.options.draggable !== wantDrag) {
+    if (mapMarker) mapObj.removeLayer(mapMarker);
+    mapMarker = L.marker([lat, lng], { icon: goldPinIcon(), draggable: wantDrag }).addTo(mapObj);
+    mapMarker.on("dragend", () => {
+      const ll = mapMarker.getLatLng();
+      mapPin = { lat: ll.lat, lng: ll.lng };
+      updateMapStatus();
+    });
+  } else {
+    mapMarker.setLatLng([lat, lng]);
+  }
+  if (center) mapObj.setView([lat, lng], Math.max(mapObj.getZoom(), 15));
+  updateMapStatus();
+}
+
+function updateMapStatus() {
+  const st = $("map-status");
+  if (mapPin) {
+    st.textContent = "الإحداثيات المحددة: " + mapPin.lat.toFixed(6) + " , " + mapPin.lng.toFixed(6) +
+      (mapMode === "pick" ? " — اضغط «اعتماد الموقع» للتثبيت" : "");
+    $("btn-map-clear").classList.toggle("hidden", false);
+  } else {
+    st.textContent = mapMode === "pick"
+      ? "اضغط على الخريطة لتحديد موقع المشروع، أو استخدم موقعك الحالي، أو ابحث بالاسم أعلاه"
+      : "لا يوجد موقع محفوظ لهذا المشروع";
+    $("btn-map-clear").classList.toggle("hidden", true);
+  }
+}
+
+// فتح النافذة: pick من نموذج المشروع | view من بطاقة مشروع
+function openMapModal(mode, p) {
+  mapMode = mode;
+  mapProject = mode === "view" ? p : null;
+  mapPin = null;
+  $("map-title").textContent = mode === "pick" ? "تحديد موقع المشروع" : "موقع المشروع";
+  // عناصر تحديد الموقع تظهر فقط في وضع الاختيار
+  $("map-search-row").classList.toggle("hidden", mode === "view");
+  $("map-results").classList.add("hidden");
+  $("map-tools-row").classList.toggle("hidden", mode === "view");
+  $("btn-map-ok").classList.toggle("hidden", mode === "view");
+  $("map-cancel").classList.toggle("hidden", mode === "view");
+  // أزرار المشاركة تظهر فقط في وضع العرض
+  $("map-share-row").classList.toggle("hidden", mode !== "view");
+  if (mode === "view" && p) {
+    $("btn-map-wa").onclick = () => window.open(waShareUrl(p), "_blank");
+    $("btn-map-gmaps").onclick = () => window.open(gmapsUrl(p.latitude, p.longitude), "_blank");
+  }
+  $("map-overlay").classList.remove("hidden");
+  ensureMap().then((m) => {
+    // إعادة قياس بعد الظهور (الخريطة داخل نافذة مخفية لا تُرسم صحيحة)
+    setTimeout(() => { m.invalidateSize(); }, 60);
+    if (mode === "pick" && pendingGeo) {
+      setMapPin(pendingGeo.lat, pendingGeo.lng, true);
+    } else if (mode === "view" && p && p.latitude && p.longitude) {
+      setMapPin(parseFloat(p.latitude), parseFloat(p.longitude), true);
+    } else {
+      updateMapStatus();
+    }
+  });
+}
+
+function closeMapModal() {
+  $("map-overlay").classList.add("hidden");
+  $("map-results").classList.add("hidden");
+}
+
+// البحث عن مكان بالاسم (Nominatim من OpenStreetMap — مجاني وبدون مفتاح)
+async function geocodeQuery(q) {
+  const url = "https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ar&q=" + encodeURIComponent(q);
+  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  if (!res.ok) throw new Error("تعذر البحث — حاول مرة أخرى");
+  return res.json();
+}
+
+function runMapSearch() {
+  const q = String($("map-search").value || "").trim();
+  if (!q) return;
+  const box = $("map-results");
+  box.innerHTML = '<div class="map-searching">جارٍ البحث...</div>';
+  box.classList.remove("hidden");
+  geocodeQuery(q).then((rows) => {
+    if (!rows || !rows.length) {
+      box.innerHTML = '<div class="map-searching">لا توجد نتائج مطابقة — جرّب كتابة المكان بالإنجليزية (مثال: Al Hofuf) أو حدد الموقع بالضغط على الخريطة مباشرة</div>';
+      return;
+    }
+    box.innerHTML = rows.map((r, i) =>
+      '<button type="button" class="map-result-item" data-i="' + i + '">' + esc(r.display_name) + "</button>"
+    ).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".map-result-item"), (b) => {
+      b.addEventListener("click", () => {
+        const r = rows[parseInt(b.dataset.i, 10)];
+        setMapPin(parseFloat(r.lat), parseFloat(r.lon), true);
+        box.classList.add("hidden");
+        $("map-search").value = "";
+      });
+    });
+  }).catch((e) => {
+    box.innerHTML = '<div class="map-searching">' + esc(e.message || "تعذر البحث") + "</div>";
+  });
+}
+
+// استخدام موقع الموظف الحالي (GPS) — يعمل على الجوال والكمبيوتر
+function useMyLocation() {
+  if (!navigator.geolocation) { toast("جهازك لا يدعم تحديد الموقع الجغرافي", true); return; }
+  toast("جارٍ تحديد موقعك الحالي...");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      setMapPin(pos.coords.latitude, pos.coords.longitude, true);
+      toast("تم تحديد موقعك الحالي — يمكنك تعديل الدبوس بالسحب أو الضغط على الخريطة");
+    },
+    () => toast("تعذر الوصول لموقعك — اسمح للمتصفح بالوصول إلى الموقع من إعدادات الجهاز", true),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+  );
+}
+
+// اعتماد الموقع في نموذج المشروع
+function confirmMapPick() {
+  if (!mapPin) { toast("حدد الموقع على الخريطة أولاً", true); return; }
+  pendingGeo = { lat: mapPin.lat, lng: mapPin.lng };
+  renderGeoUI();
+  closeMapModal();
+  toast("تم اعتماد موقع المشروع — سيُحفظ مع بيانات المشروع عند الضغط على «حفظ»");
 }
 
 // ========================= 6) تأكيد الحذف =========================
@@ -2254,6 +2534,142 @@ function printContractorReport() {
 
 // ========================= 8) ربط الأحداث والتشغيل =========================
 
+// ========================= التعبئة التلقائية المخصصة (تعمل على الجوال والكمبيوتر) =========================
+// القائمة الأصلية datalist لا تعمل في معظم متصفحات الجوال — لذلك نبني قائمة اقتراحات
+// خاصة تنسدل أسفل الحقل بلمسة إصبع مريحة، بنفس مصادر الأسماء المستخدمة في اللابتوب
+
+// توحيد النص العربي للمقارنة: إزالة التشكيل والتطويل وتوحيد الهمزات
+function normAr(s) {
+  return String(s || "").toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي");
+}
+
+let acState = null; // { input, listEl, items, active }
+
+function acClose() {
+  if (!acState) return;
+  const el = acState.listEl;
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+  acState = null;
+}
+
+// تموضع القائمة أسفل الحقل (أو فوقه إن لم يتسع المكان) — تُعاد عند التمرير وتغيير الحجم
+function acPosition() {
+  if (!acState) return;
+  const r = acState.input.getBoundingClientRect();
+  const el = acState.listEl;
+  const h = el.offsetHeight || 200;
+  const below = window.innerHeight - r.bottom;
+  let top = r.bottom + 4;
+  if (below < h + 12 && r.top > h + 12) top = r.top - h - 4;
+  el.style.top = top + "px";
+  el.style.left = r.left + "px";
+  el.style.width = Math.max(r.width, 180) + "px";
+  el.style.maxHeight = Math.min(240, Math.max(140, (window.innerHeight - (top === r.bottom + 4 ? below : r.top))) - 10) + "px";
+}
+
+function acPick(item) {
+  const input = acState.input;
+  input.value = item;
+  // إبلاغ التطبيق بالتغيير (يعيد تبويب الاختبارات عرض جدوله فوراً مثلاً)
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  acClose();
+  input.focus();
+}
+
+function acRender() {
+  if (!acState) return;
+  const input = acState.input;
+  const all = acState.all || [];
+  const q = normAr(input.value).trim();
+  let items = q
+    ? all.filter((o) => normAr(o).indexOf(q) !== -1)
+    : all.slice();
+  items = items.slice(0, 8);
+  acState.items = items;
+  acState.active = items.length ? 0 : -1;
+  const old = acState.listEl;
+  const listEl = old || document.createElement("div");
+  if (!old) {
+    listEl.className = "ac-list";
+    document.body.appendChild(listEl);
+    acState.listEl = listEl;
+  }
+  listEl.innerHTML = items.length
+    ? items.map((o, i) => '<button type="button" class="ac-item' + (i === acState.active ? " active" : "") + '" data-i="' + i + '">' + esc(o) + "</button>").join("")
+    : '<div class="ac-none">لا توجد اقتراحات مطابقة</div>';
+  // الاختيار بلمسة واحدة على الجوال (pointerdown يسبق فقدان التركيز)
+  Array.prototype.forEach.call(listEl.querySelectorAll(".ac-item"), (b) => {
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      acPick(acState.items[parseInt(b.dataset.i, 10)]);
+    });
+  });
+  acPosition();
+}
+
+function attachAutocomplete(input, getOptions) {
+  if (!input) return;
+  input.setAttribute("autocomplete", "off");
+  input.addEventListener("focus", () => {
+    acClose();
+    acState = { input: input, listEl: null, all: getOptions() || [], items: [], active: -1 };
+    acRender();
+  });
+  input.addEventListener("input", () => {
+    if (acState && acState.input === input) acRender();
+    else {
+      acClose();
+      acState = { input: input, listEl: null, all: getOptions() || [], items: [], active: -1 };
+      acRender();
+    }
+  });
+  input.addEventListener("keydown", (e) => {
+    if (!acState || acState.input !== input) return;
+    const items = acState.items || [];
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!items.length) return;
+      e.preventDefault();
+      acState.active = (acState.active + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      Array.prototype.forEach.call(acState.listEl.querySelectorAll(".ac-item"), (b, i) => {
+        b.classList.toggle("active", i === acState.active);
+      });
+    } else if (e.key === "Enter") {
+      if (acState.listEl && items.length && acState.active >= 0) {
+        e.preventDefault();
+        acPick(items[acState.active]);
+      }
+    } else if (e.key === "Escape") {
+      acClose();
+    }
+  });
+  input.addEventListener("blur", () => setTimeout(() => {
+    if (acState && acState.input === input) acClose();
+  }, 180));
+  // إغلاق عند الضغط خارج القائمة والحقل
+  document.addEventListener("pointerdown", (e) => {
+    if (!acState) return;
+    if (e.target === acState.input || (acState.listEl && acState.listEl.contains(e.target))) return;
+    acClose();
+  }, true);
+  // تحديث الموضع عند التمرير أو تغيير الحجم (لوحة مفاتيح الجوال مثلاً)
+  const reposition = () => { if (acState) acPosition(); };
+  window.addEventListener("scroll", reposition, true);
+  window.addEventListener("resize", reposition);
+}
+
+// مصادر الاقتراحات
+function projectNameOptions() {
+  const set = {};
+  projects.forEach((p) => { const n = String(p.projectName || "").trim(); if (n) set[n] = true; });
+  return Object.keys(set).sort((a, b) => a.localeCompare(b, "ar"));
+}
+
 function bindEvents() {
   // الدخول والخروج وكلمة المرور
   $("login-form").addEventListener("submit", doLogin);
@@ -2282,7 +2698,7 @@ function bindEvents() {
   $("search-input").addEventListener("input", renderProjects);
   $("btn-add").addEventListener("click", () => openModal("add", null));
 
-  // أزرار البطاقات (تعديل / حذف)
+  // أزرار البطاقات (تعديل / حذف / واتساب / الخريطة)
   ["projects-grid", "recent-grid"].forEach((gid) => {
     $(gid).addEventListener("click", (ev) => {
       const btn = ev.target.closest(".icon-btn");
@@ -2292,6 +2708,8 @@ function bindEvents() {
       if (!p) return;
       if (btn.dataset.act === "edit") openModal("edit", p);
       if (btn.dataset.act === "delete") doDelete(id);
+      if (btn.dataset.act === "wa-share") window.open(waShareUrl(p), "_blank");
+      if (btn.dataset.act === "show-map") openMapModal("view", p);
     });
   });
 
@@ -2320,6 +2738,26 @@ function bindEvents() {
   // نافذة المشروع
   $("project-form").addEventListener("submit", saveProject);
   $("f-cancel").addEventListener("click", closeModal);
+  // الموقع الجغرافي: فتح الخريطة، إزالة الموقع، ونافذة الخريطة (تحديد/عرض/مشاركة)
+  $("btn-pick-location").addEventListener("click", () => openMapModal("pick"));
+  $("btn-remove-geo").addEventListener("click", () => {
+    pendingGeo = null;
+    renderGeoUI();
+    toast("تمت إزالة الموقع من النموذج — لن تُحفظ إحداثيات مع هذا المشروع");
+  });
+  $("map-close").addEventListener("click", closeMapModal);
+  $("map-cancel").addEventListener("click", closeMapModal);
+  $("btn-map-gps").addEventListener("click", useMyLocation);
+  $("btn-map-ok").addEventListener("click", confirmMapPick);
+  $("btn-map-clear").addEventListener("click", () => {
+    mapPin = null;
+    if (mapMarker) { mapObj.removeLayer(mapMarker); mapMarker = null; }
+    updateMapStatus();
+  });
+  $("map-search-btn").addEventListener("click", runMapSearch);
+  $("map-search").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runMapSearch(); }
+  });
   // أزرار رفع الصور: المعرض والتصوير المباشر بالكاميرا
   $("f-pick-btn").addEventListener("click", () => $("f-file").click());
   $("f-camera-btn").addEventListener("click", () => $("f-camera").click());
@@ -2379,6 +2817,12 @@ function bindEvents() {
     if (delBtn) { deleteTest(delBtn.dataset.id); return; }
   });
   $("btn-test-cancel-edit").addEventListener("click", cancelEditTest);
+
+  // التعبئة التلقائية المخصصة (تعمل على الجوال): اسم المشروع + اسم المقاول (نموذج المشروع)
+  // + اسم المقاول في تبويب الاختبارات — كلها من نفس مصادر الأسماء المحفوظة
+  attachAutocomplete($("f-projectName"), projectNameOptions);
+  attachAutocomplete($("f-contractor"), contractorOptions);
+  attachAutocomplete($("tests-contractor"), contractorOptions);
 
   // مزامنة تلقائية كل 30 ثانية (إذا كان المستخدم في الصفحة ولا توجد نوافذ مفتوحة)
   setInterval(() => {
