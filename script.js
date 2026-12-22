@@ -568,6 +568,21 @@ async function fetchAll() {
   }));
 }
 
+// تحويل سجل الاختبار من Appwrite إلى الشكل المستخدم في الواجهة
+// (مشترك بين الجلب الكامل والتحديث الفوري بعد الإضافة/التعديل — لضمان تطابق البيانات)
+function mapTestDoc(d) {
+  return {
+    id: d.$id,
+    contractorName: d.contractorName || "",
+    testName: d.testName || "",
+    result: d.result || "",
+    testDate: d.testDate ? String(d.testDate).slice(0, 10) : "",
+    notes: d.notes || "",
+    enteredBy: d.enteredBy || "",
+    createdAt: d.$createdAt || "",
+  };
+}
+
 async function fetchTests() {
   const out = [];
   let offset = 0;
@@ -581,16 +596,7 @@ async function fetchTests() {
     offset += 100;
   }
   out.sort((a, b) => String(b.$createdAt || "").localeCompare(String(a.$createdAt || "")));
-  return out.map((d) => ({
-    id: d.$id,
-    contractorName: d.contractorName || "",
-    testName: d.testName || "",
-    result: d.result || "",
-    testDate: d.testDate ? String(d.testDate).slice(0, 10) : "",
-    notes: d.notes || "",
-    enteredBy: d.enteredBy || "",
-    createdAt: d.$createdAt || "",
-  }));
+  return out.map(mapTestDoc);
 }
 
 async function refreshData(silent) {
@@ -2027,6 +2033,12 @@ function selectedTestContractor() {
   return String($("tests-contractor").value || "").trim();
 }
 
+// حالة ثبات جدول الاختبارات:
+// lastTestsSig = بصمة آخر بيانات معروضة (لمنع إعادة البناء إن لم يتغير شيء)
+// highlightTestId = معرف الصف المضاف/المعدّل حديثاً ليومض يومضاً ذهبياً هادئاً
+let lastTestsSig = null;
+let highlightTestId = null;
+
 function renderTests() {
   const name = selectedTestContractor();
   const list = name ? tests.filter((t) => String(t.contractorName || "").trim() === name) : [];
@@ -2038,17 +2050,40 @@ function renderTests() {
   $("tests-pass").textContent = passN;
   $("tests-fail").textContent = failN;
   const wrap = $("tests-table-wrap");
+  // بصمة البيانات المعروضة: إن لم تتغير البيانات لا نعيد بناء الجدول إطلاقاً
+  // (ثبات كامل — لا وميض ولا فقدان لموضع التمرير عند المزامنة الدورية كل 30 ثانية)
+  const sig = JSON.stringify(
+    [name, list.map((t) => [t.id, t.testName, t.result, t.testDate, t.notes, t.enteredBy])]
+  );
   if (!name) {
-    wrap.innerHTML = '<div class="empty">اكتب أو اختر اسم المقاول أعلاه لعرض اختباراته وإضافتها — الأسماء المقترحة تأتي تلقائياً من مشاريعك</div>';
+    if (sig !== lastTestsSig) {
+      wrap.innerHTML = '<div class="empty">اكتب أو اختر اسم المقاول أعلاه لعرض اختباراته وإضافتها — الأسماء المقترحة تأتي تلقائياً من مشاريعك</div>';
+      lastTestsSig = sig;
+    }
+    highlightTestId = null;
     return;
   }
   if (!list.length) {
-    wrap.innerHTML = '<div class="empty">لا توجد اختبارات مسجلة للمقاول «' + esc(name) + "» — أضف أول اختبار من النموذج أعلاه</div>";
+    if (sig !== lastTestsSig) {
+      wrap.innerHTML = '<div class="empty">لا توجد اختبارات مسجلة للمقاول «' + esc(name) + "» — أضف أول اختبار من النموذج أعلاه</div>";
+      lastTestsSig = sig;
+    }
+    highlightTestId = null;
+    return;
+  }
+  // البيانات كما هي ولا يوجد صف للتمييز: نكتفي بالإبقاء على الجدول كما هو تماماً
+  if (sig === lastTestsSig && !highlightTestId) return;
+  // البيانات كما هي لكن هناك صف مضاف/معدّل يحتاج توهجاً: نضيف الصنف دون إعادة بناء
+  if (sig === lastTestsSig && highlightTestId) {
+    const tr = wrap.querySelector('tr[data-tid="' + highlightTestId + '"]');
+    if (tr) tr.classList.add("row-flash");
+    highlightTestId = null;
     return;
   }
   const rows = list.map((t, i) => {
     const resCls = t.result === "راسب" ? "res-fail" : "res-pass";
-    return "<tr>" +
+    const flashCls = t.id === highlightTestId ? ' class="row-flash"' : "";
+    return "<tr" + flashCls + ' data-tid="' + esc(t.id) + '">' +
       "<td>" + (i + 1) + "</td>" +
       "<td>" + esc(t.testName) + "</td>" +
       "<td>" + (t.testDate ? esc(t.testDate) : "—") + "</td>" +
@@ -2059,11 +2094,17 @@ function renderTests() {
       '<button class="icon-btn danger" data-act="del-test" data-id="' + t.id + '">حذف</button></td>' +
       "</tr>";
   }).join("");
-  wrap.innerHTML =
+  const html =
     '<table class="tests-table">' +
       "<thead><tr><th>م</th><th>الاختبار</th><th>التاريخ</th><th>النتيجة</th><th>الملاحظات</th><th>أدخله</th><th></th></tr></thead>" +
       "<tbody>" + rows + "</tbody>" +
     "</table>";
+  // حفظ موضع التمرير الأفقي قبل إعادة البناء واستعادته بعدها (الجدول لا يقفز)
+  const keepLeft = wrap.scrollLeft;
+  wrap.innerHTML = html;
+  if (keepLeft) wrap.scrollLeft = keepLeft;
+  lastTestsSig = sig;
+  highlightTestId = null;
 }
 
 // وضع تعديل اختبار موجود: يملأ النموذج من السجل ويحوّل زر الحفظ لوضع التحديث
@@ -2130,15 +2171,26 @@ async function addTest(ev) {
       // تحديث سجل موجود — نرسل كل الحقول حتى يعمل مسح التاريخ والملاحظات
       data.testDate = d;
       data.notes = notes;
-      await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents/" + editingTestId,
+      const res = await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents/" + editingTestId,
         { method: "PATCH", body: { data: data } });
+      // ثبات الجدول: تحديث الصف فوراً من رد السيرفر مع توهج ذهبي — دون انتظار إعادة الجلب الكامل
+      const doc = mapTestDoc(res);
+      const idx = tests.findIndex((x) => x.id === doc.id);
+      if (idx !== -1) tests[idx] = doc; else tests.unshift(doc);
+      highlightTestId = doc.id;
+      renderTests();
       cancelEditTest();
       toast("تم حفظ تعديل الاختبار");
     } else {
       if (d) data.testDate = d;
       if (notes) data.notes = notes;
-      await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents",
+      const res = await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents",
         { method: "POST", body: { documentId: uid(), data: data } });
+      // ثبات الجدول: إدراج الاختبار الجديد فوراً في أعلى الجدول مع توهج ذهبي لحظي
+      const doc = mapTestDoc(res);
+      tests.unshift(doc);
+      highlightTestId = doc.id;
+      renderTests();
       $("t-name").value = "";
       $("t-notes").value = "";
       $("t-date").value = "";
@@ -2163,6 +2215,9 @@ function deleteTest(id) {
     try {
       await api("/databases/" + DATABASE_ID + "/collections/" + TESTS_COLLECTION_ID + "/documents/" + id,
         { method: "DELETE" });
+      // ثبات الجدول: إزالة الصف فوراً من الجدول دون انتظار إعادة الجلب الكامل
+      tests = tests.filter((x) => x.id !== id);
+      renderTests();
       toast("تم حذف الاختبار");
       await refreshData(true);
     } catch (e) {
