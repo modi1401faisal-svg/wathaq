@@ -701,6 +701,8 @@ function renderDashboard() {
   resolveImagesIn(recent);
   renderStats();
   renderContractorStats();
+  // لوحة التحليلات الاحترافية تتجدد مع كل مزامنة
+  renderDashBoard();
 }
 
 // شعار الإدارة أعلى الصفحة الرئيسية (لوحة المعلومات)
@@ -924,6 +926,243 @@ function renderContractorStats() {
     : '<div class="empty">لا توجد بيانات بعد — أضف مشاريع أو اختبارات لتظهر الإحصائيات</div>';
 }
 
+// ========================= لوحة التحليلات الاحترافية (داش بورد) =========================
+// لوحة كحلية داكنة بروح لوحات المؤشرات الاحترافية: مؤشرات سريعة + رسم اتجاه شهري مركب
+// (أعمدة المشاريع الذهبية + خط الاختبارات) + دائرة نتائج الاختبارات + أكثر المواقع تكراراً للملاحظات
+// كل الرسوم SVG مولّدة محلياً بألوان هوية الأمانة — تعمل على كل المتصفحات وبدون أي مكتبات خارجية
+
+// أسماء الأشهر الميلادية ثابتة (بدل Intl لضمان نفس النتيجة على كل المتصفحات القديمة)
+const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+// مفتاح الشهر «YYYY-MM» من أي تاريخ (ISO أو YYYY-MM-DD)
+function monthKeyOf(v) { return String(v || "").slice(0, 7); }
+
+// آخر n أشهر حتى الشهر الحالي مرتبة من الأقدم
+function lastMonthKeys(n) {
+  const out = [];
+  const now = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const t = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push(t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2));
+  }
+  return out;
+}
+
+function monthLabel(key) {
+  const p = String(key || "").split("-");
+  const m = parseInt(p[1], 10);
+  return ((m >= 1 && m <= 12) ? AR_MONTHS[m - 1] : "") + " " + String(p[0]).slice(2);
+}
+
+// أعلى قيمة مرتبة لمحور الرسم (4/5/10/15/20...×)
+function niceAxisMax(v) {
+  const steps = [4, 5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400, 500];
+  for (let i = 0; i < steps.length; i++) { if (v <= steps[i]) return steps[i]; }
+  return Math.ceil(v / 100) * 100;
+}
+
+// أيقونات المؤشرات السريعة داخل اللوحة
+const DASH_ICONS = {
+  pin: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>',
+  note: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6m4 18H6V4h7v5h5v11z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V9h14v10zM5 7V5h14v2H5z"/></svg>',
+};
+
+// بناء هيكل اللوحة مرة واحدة (تُستدعى من bindEvents — قبل أول عرض للبيانات)
+function buildDashBoard() {
+  const view = $("view-dashboard");
+  if (!view || $("dash-board")) return;
+  const board = document.createElement("div");
+  board.id = "dash-board";
+  board.className = "dash-board";
+  board.innerHTML =
+    '<div class="dash-head">' +
+      '<span class="dash-badge" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>' +
+      "</span>" +
+      "<div>" +
+        '<h3 class="dash-title">لوحة التحليلات الاحترافية</h3>' +
+        '<div class="dash-sub">نظرة شاملة لحظية — اتجاه التوثيق الشهري، نتائج الاختبارات، وتحليل المواقع الأكثر تكراراً للملاحظات</div>' +
+      "</div>" +
+      '<span class="dash-date" id="dash-date"></span>' +
+    "</div>" +
+    '<div class="dash-kpis" id="dash-kpis"></div>' +
+    '<div class="dash-grid">' +
+      '<div class="dash-card wide">' +
+        "<h4>اتجاه التوثيق الشهري</h4>" +
+        '<div class="dc-sub2">المشاريع والاختبارات المضافة إلى المنصة خلال آخر 8 أشهر — الأعمدة الذهبية للمشاريع والخط المزرق للاختبارات</div>' +
+        '<div id="dash-trend"></div>' +
+        '<div class="dash-legend">' +
+          '<span class="lg-item"><i class="lg-dot" style="background:#C9A961"></i>المشاريع المضافة</span>' +
+          '<span class="lg-item"><i class="lg-dot lg-line"></i>الاختبارات المضافة</span>' +
+        "</div>" +
+      "</div>" +
+      '<div class="dash-card">' +
+        "<h4>نتائج الاختبارات</h4>" +
+        '<div class="dc-sub2">نسبة نجاح اختبارات المقاولين المسجلة في المنصة</div>' +
+        '<div id="dash-results"></div>' +
+        '<div class="dash-legend" id="dash-results-legend"></div>' +
+      "</div>" +
+      '<div class="dash-card">' +
+        "<h4>أكثر المواقع تكراراً للملاحظات</h4>" +
+        '<div class="dc-sub2">مواقع المشاريع الأكثر تسجيلاً للملاحظات — مع اسم المشروع واسم المقاول</div>' +
+        '<div id="dash-locs"></div>' +
+      "</div>" +
+    "</div>";
+  const grid = view.querySelector(".stats-grid");
+  if (grid) view.insertBefore(board, grid.nextSibling);
+  else view.appendChild(board);
+}
+
+// تعبئة اللوحة بالبيانات الحية — تُستدعى من renderDashboard مع كل مزامنة
+function renderDashBoard() {
+  const board = $("dash-board");
+  if (!board) return;
+  const dateEl = $("dash-date");
+  if (dateEl) dateEl.textContent = todayAr();
+
+  // ===== المؤشرات السريعة (معلومات غير مكررة في بطاقات الأعلى) =====
+  const passN = tests.filter((t) => t.result === "ناجح").length;
+  const failN = tests.filter((t) => t.result === "راسب").length;
+  const passRate = tests.length ? Math.round((passN / tests.length) * 100) : 0;
+  const geoN = projects.filter((p) => p.latitude && p.longitude).length;
+  const notesN = projects.filter((p) => String(p.notes || "").trim()).length;
+  const curKey = monthKeyOf(new Date().toISOString());
+  const monthN = projects.filter((p) => monthKeyOf(p.createdAt) === curKey).length;
+  const kpi = $("dash-kpis");
+  if (kpi) {
+    kpi.innerHTML =
+      '<div class="dash-kpi"><span class="dk-icon dk-gold">' + DASH_ICONS.pin + '</span><span class="dk-body"><b class="dk-num">' + geoN + '</b><span class="dk-label">مواقع محفوظة على الخريطة</span></span></div>' +
+      '<div class="dash-kpi"><span class="dk-icon dk-earth">' + DASH_ICONS.note + '</span><span class="dk-body"><b class="dk-num">' + notesN + '</b><span class="dk-label">مشاريع بها ملاحظات</span></span></div>' +
+      '<div class="dash-kpi"><span class="dk-icon dk-green">' + DASH_ICONS.check + '</span><span class="dk-body"><b class="dk-num">' + passRate + '%</b><span class="dk-label">نسبة نجاح الاختبارات</span></span></div>' +
+      '<div class="dash-kpi"><span class="dk-icon dk-blue">' + DASH_ICONS.cal + '</span><span class="dk-body"><b class="dk-num">' + monthN + '</b><span class="dk-label">مشاريع أُضيفت هذا الشهر</span></span></div>';
+  }
+  renderDashTrend();
+  renderDashResults(passN, failN);
+  renderDashLocs();
+}
+
+// ===== رسم الاتجاه الشهري المركب (أعمدة المشاريع + خط الاختبارات) =====
+function renderDashTrend() {
+  const el = $("dash-trend");
+  if (!el) return;
+  const months = lastMonthKeys(8);
+  const proj = months.map((mk) => projects.filter((p) => monthKeyOf(p.createdAt) === mk).length);
+  const tst = months.map((mk) => tests.filter((t) => monthKeyOf(t.createdAt) === mk).length);
+  const hasAny = proj.concat(tst).some((n) => n > 0);
+  if (!hasAny) {
+    el.innerHTML = '<div class="db-empty">لا توجد بيانات بعد — يُرسم الاتجاه الشهري تلقائياً فور إضافة المشاريع والاختبارات</div>';
+    return;
+  }
+  const W = 760, H = 265, padR = 54, padL = 12, padT = 14, padB = 40;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxV = niceAxisMax(Math.max.apply(null, proj.concat(tst)));
+  const step = plotW / months.length;
+  const bw = Math.min(step * 0.4, 30);
+  // مواضع النقاط مسبقاً (للأعمدة والخط والتسميات)
+  const pos = [];
+  for (let i = 0; i < months.length; i++) {
+    pos.push({
+      cx: padL + step * i + step / 2,
+      by: padT + plotH - (proj[i] / maxV) * plotH,
+      bh: Math.max((proj[i] / maxV) * plotH, proj[i] > 0 ? 2 : 0),
+      cy: padT + plotH - (tst[i] / maxV) * plotH,
+    });
+  }
+  let svg =
+    '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" style="display:block" role="img" aria-label="اتجاه التوثيق الشهري">' +
+    '<defs><linearGradient id="dashGoldGrad" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#E7D9B4"/><stop offset="1" stop-color="#C9A961"/></linearGradient></defs>';
+  // الشبكة الأفقية وقيم المحور على اليمين
+  for (let g = 0; g <= 4; g++) {
+    const y = padT + plotH - (plotH * g / 4);
+    const val = Math.round(maxV * g / 4);
+    svg += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="rgba(250,245,233,.10)" stroke-width="1"/>';
+    svg += '<text x="' + (W - padR + 8) + '" y="' + (y + 3.5).toFixed(1) + '" font-size="10" fill="#9FB0D0">' + val + "</text>";
+  }
+  // الأعمدة الذهبية (المشاريع)
+  for (let i = 0; i < pos.length; i++) {
+    if (proj[i] > 0) {
+      svg += '<rect x="' + (pos[i].cx - bw / 2).toFixed(1) + '" y="' + pos[i].by.toFixed(1) + '" width="' + bw.toFixed(1) +
+        '" height="' + pos[i].bh.toFixed(1) + '" rx="4" fill="url(#dashGoldGrad)"><title>' +
+        monthLabel(months[i]) + " — المشاريع: " + proj[i] + "</title></rect>";
+    }
+  }
+  // خط الاختبارات فوق الأعمدة
+  const pts = pos.map((d) => d.cx.toFixed(1) + "," + d.cy.toFixed(1)).join(" ");
+  svg += '<polyline points="' + pts + '" fill="none" stroke="#8FB3E8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  for (let i = 0; i < pos.length; i++) {
+    svg += '<circle cx="' + pos[i].cx.toFixed(1) + '" cy="' + pos[i].cy.toFixed(1) + '" r="4" fill="#FAF5E9" stroke="#8FB3E8" stroke-width="2.5"><title>' +
+      monthLabel(months[i]) + " — الاختبارات: " + tst[i] + "</title></circle>";
+    svg += '<text x="' + pos[i].cx.toFixed(1) + '" y="' + (H - 12) + '" font-size="10.5" fill="#9FB0D0" text-anchor="middle">' + monthLabel(months[i]) + "</text>";
+  }
+  svg += "</svg>";
+  el.innerHTML = svg;
+}
+
+// ===== دائرة نتائج الاختبارات (ناجح/راسب) مع نسبة النجاح في المركز =====
+function renderDashResults(passN, failN) {
+  const el = $("dash-results");
+  const lg = $("dash-results-legend");
+  if (!el) return;
+  const total = passN + failN;
+  if (!total) {
+    el.innerHTML = '<div class="db-empty">لا توجد اختبارات بعد — تظهر دائرة النتائج تلقائياً عند إضافة الاختبارات لكل مقاول</div>';
+    if (lg) lg.innerHTML = "";
+    return;
+  }
+  const size = 170, w = 25, c = size / 2, r = c - w / 2 - 2;
+  const frac = passN / total;
+  let svg =
+    '<div class="db-ring-wrap"><svg viewBox="0 0 ' + size + " " + size + '" width="170" height="170" role="img" aria-label="نتائج الاختبارات">' +
+    '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="rgba(250,245,233,.10)" stroke-width="' + w + '"/>';
+  if (passN) svg += donutSegment(c, c, r, frac, 0, "#3E8E6E", w);
+  if (failN) svg += donutSegment(c, c, r, 1 - frac, frac, "#C0564A", w);
+  svg +=
+    '<text x="' + c + '" y="' + (c - 1) + '" text-anchor="middle" font-size="27" font-weight="800" fill="#C9A961">' + Math.round(frac * 100) + "%</text>" +
+    '<text x="' + c + '" y="' + (c + 21) + '" text-anchor="middle" font-size="11.5" fill="#9FB0D0">نسبة النجاح</text>' +
+    "</svg></div>";
+  el.innerHTML = svg;
+  if (lg) {
+    lg.innerHTML =
+      '<span class="lg-item"><i class="lg-dot" style="background:#3E8E6E"></i>ناجح: ' + passN + "</span>" +
+      '<span class="lg-item"><i class="lg-dot" style="background:#C0564A"></i>راسب: ' + failN + "</span>" +
+      '<span class="lg-item"><i class="lg-dot" style="background:#C9A961"></i>الإجمالي: ' + total + "</span>";
+  }
+}
+
+// ===== أكثر المواقع تكراراً للملاحظات (أعمدة أفقية ذهبية + بطاقات المشروع والمقاول) =====
+function renderDashLocs() {
+  const el = $("dash-locs");
+  if (!el) return;
+  const groups = notesByLocation(projects);
+  const totalNotes = groups.reduce((s, g) => s + g.count, 0);
+  if (!totalNotes) {
+    el.innerHTML = '<div class="db-empty">لا توجد ملاحظات مسجلة بعد — تُكتب الملاحظات من نافذة إضافة أو تعديل المشروع وتتجمع إحصائياتها هنا تلقائياً</div>';
+    return;
+  }
+  const maxCount = groups[0].count;
+  el.innerHTML = groups.slice(0, 5).map((g, gi) => {
+    const pct = Math.round((g.count / maxCount) * 100);
+    const chips = g.items.slice(0, 2).map((p) =>
+      '<span class="db-chip"><b>' + esc(p.projectName || "مشروع بدون اسم") + "</b>" +
+      "<i>" + (p.contractorName ? "المقاول: " + p.contractorName : "بدون مقاول") + "</i></span>"
+    ).join("") +
+    (g.items.length > 2 ? '<span class="db-chip more">+ ' + (g.items.length - 2) + (g.items.length - 2 === 1 ? " مشروع" : " مشاريع") + "</span>" : "");
+    return (
+      '<div class="db-row">' +
+        '<span class="db-rank' + (gi === 0 ? " r1" : "") + '">' + (gi + 1) + "</span>" +
+        '<span class="db-loc" title="' + esc(g.location) + '">' + esc(g.location) + "</span>" +
+        '<div class="db-track"><i style="width:' + pct + '%"></i></div>' +
+        '<b class="db-count">' + g.count + "</b>" +
+      "</div>" +
+      '<div class="db-chips">' + chips + "</div>"
+    );
+  }).join("") +
+  '<div class="db-foot">إجمالي الملاحظات: ' + totalNotes + " — عدد المواقع: " + groups.length + " — الترتيب من الأكثر تكراراً إلى الأقل</div>";
+}
+
 // المشاريع مع البحث باسم المقاول أو اسم المشروع
 function renderProjects() {
   const term = $("search-input").value.trim().toLowerCase();
@@ -972,6 +1211,8 @@ function cardHtml(p) {
         '<div class="card-meta">' +
           '<div class="meta-row"><span class="meta-k">المقاول:</span><span class="meta-v">' + (esc(p.contractorName) || "—") + "</span></div>" +
           '<div class="meta-row"><span class="meta-k">الموقع:</span><span class="meta-v">' + (esc(p.location) || "—") + "</span></div>" +
+          // رابط الموقع على الخريطة — يظهر في كل بطاقة مشروع لها موقع محفوظ
+          mapLinkMetaRow(p) +
           '<div class="meta-row"><span class="meta-k">التاريخ:</span><span class="meta-v">' + (esc(p.projectDate) || "—") + "</span></div>" +
           '<div class="meta-row"><span class="meta-k">الصور:</span><span class="meta-v">' + (imgCount ? imgCount + (imgCount === 1 ? " صورة" : " صور") : "—") + "</span></div>" +
         "</div>" +
@@ -1387,6 +1628,40 @@ function renderGeoBanner() {
 // رابط خرائط Google الجاهز للفتح في أي جهاز
 function gmapsUrl(lat, lng) {
   return "https://www.google.com/maps?q=" + lat + "," + lng;
+}
+
+// صف «الموقع على الخريطة» داخل بطاقة المشروع (البطاقات في لوحة المعلومات وصفحة المشاريع)
+// يظهر كرابط أخضر مسطّر بنفس صورة المشاركة — الوصف فوقه واتساب والخريطة تحته
+function mapLinkMetaRow(p) {
+  if (!(p.latitude && p.longitude)) return "";
+  const u = gmapsUrl(p.latitude, p.longitude);
+  return (
+    '<div class="meta-row meta-map"><span class="meta-k">الموقع على الخريطة:</span>' +
+      '<span class="meta-v"><a class="map-link" target="_blank" rel="noopener" href="' + u + '">' + u + "</a></span>" +
+    "</div>"
+  );
+}
+
+// صف «الموقع على الخريطة» داخل بطاقة المشروع في التقرير (معاينة + طباعة/PDF)
+// الرابط ظاهر كنص كامل وقابل للنقر — مطابق لصورة المشاركة
+function mapLinkReportRow(p) {
+  if (!(p.latitude && p.longitude)) return "";
+  const u = gmapsUrl(p.latitude, p.longitude);
+  return (
+    '<div class="rp-info-row rp-map-row"><b>الموقع على الخريطة:</b>' +
+      '<a class="rp-maplink" target="_blank" rel="noopener" href="' + u + '">' + u + "</a>" +
+    "</div>"
+  );
+}
+
+// سطر رابط صغير داخل خلية «الموقع» بالجداول (التقرير الجدولي المطبوع + تصدير Word)
+function mapLinkCell(p, word) {
+  if (!(p.latitude && p.longitude)) return "";
+  const u = gmapsUrl(p.latitude, p.longitude);
+  if (word) {
+    return '<br><a href="' + u + '" style="color:#2C6B50;text-decoration:underline;font-size:10px;word-break:break-all">' + u + "</a>";
+  }
+  return '<br><a class="rp-loc-url" target="_blank" rel="noopener" href="' + u + '">' + u + "</a>";
 }
 
 // رابط مشاركة واتساب: نص المشروع + رابط خرائط Google قابل للفتح
@@ -1911,7 +2186,9 @@ function rpContractorEntry(p, num, ofTotal) {
     ["التاريخ:", p.projectDate || "—"],
     ["أدخله:", p.enteredBy || "—"],
     ["الملاحظات:", p.notes || "—"],
-  ].map((r) => '<div class="rp-info-row"><b>' + r[0] + "</b><span>" + esc(r[1]) + "</span></div>").join("");
+  ].map((r) => '<div class="rp-info-row"><b>' + r[0] + "</b><span>" + esc(r[1]) + "</span></div>").join("") +
+    // رابط الموقع على الخريطة — نص كامل قابل للنقر (يُطبع ويُصدَّر في PDF)
+    mapLinkReportRow(p);
   const tools =
     '<span class="rp-tools">' +
       '<button type="button" class="icon-btn" data-act="edit" data-id="' + p.id + '">تعديل</button>' +
@@ -1980,9 +2257,9 @@ function buildReport() {
         return (
           "<tr>" +
             "<td>" + (pi * PER + i + 1) + "</td>" +
-            "<td>" + esc(p.projectName) + "</td>" +
+            "<td>" + (esc(p.projectName)) + "</td>" +
             "<td>" + (esc(p.contractorName) || "—") + "</td>" +
-            "<td>" + (esc(p.location) || "—") + "</td>" +
+            "<td>" + (esc(p.location) || "—") + mapLinkCell(p, false) + "</td>" +
             "<td>" + (esc(p.projectDate) || "—") + "</td>" +
             "<td>" + (esc(p.enteredBy) || "—") + "</td>" +
             "<td>" + (esc(p.notes) || "—") + "</td>" +
@@ -2463,7 +2740,7 @@ async function exportWord() {
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (i + 1) + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + esc(p.projectName) + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.contractorName) || "—") + "</td>" +
-            '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.location) || "—") + "</td>" +
+            '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.location) || "—") + mapLinkCell(p, true) + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.projectDate) || "—") + "</td>" +
             '<td style="text-align:center;border:1px solid ' + PALE + ';padding:6px">' + (esc(p.notes) || "—") + "</td>" +
           "</tr>"
@@ -2526,7 +2803,14 @@ async function exportWord() {
               '<b style="width:120px;color:' + NAVY + '">' + r[0] + "</b>" +
               "<span>" + esc(r[1]) + "</span>" +
             "</div>"
-          ).join("");
+          ).join("") +
+            // رابط الموقع على الخريطة — يظهر في ملف Word كرابط أخضر مسطّر
+            ((p.latitude && p.longitude)
+              ? '<div style="display:flex;border-bottom:1px dashed #d8cbb2;padding:4px 0">' +
+                  '<b style="width:120px;color:' + NAVY + '">الموقع على الخريطة</b>' +
+                  '<a href="' + gmapsUrl(p.latitude, p.longitude) + '" style="color:#2C6B50;text-decoration:underline;word-break:break-all">' + gmapsUrl(p.latitude, p.longitude) + "</a>" +
+                "</div>"
+              : "");
           body +=
             '<table style="width:100%;border-collapse:collapse;margin:0 0 16px">' +
               '<tr style="background:' + NAVY + ';color:' + CREAM + '">' +
@@ -2992,6 +3276,8 @@ function bindEvents() {
   buildReportTools();
   buildStatsUI();
   buildDeptBanner();
+  // هيكل لوحة التحليلات الاحترافية (يُعبّأ بالبيانات عند كل renderDashboard)
+  buildDashBoard();
 
   // التبويبات
   document.querySelectorAll("#tabs .tab").forEach((tab) => {
